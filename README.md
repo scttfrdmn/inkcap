@@ -26,6 +26,7 @@ inkcap init                        # write ~/.inkcap/config.toml
 inkcap -toc -style nord doc.md
 inkcap doc.md -toc -o out.pdf      # flags may also follow the file
 cat doc.md | inkcap - > doc.pdf    # - reads stdin; writes stdout unless -o
+inkcap -watch doc.md               # re-render whenever the file, its images or the config change
 inkcap version                     # print version, Go version, platform
 ```
 
@@ -183,6 +184,7 @@ Flags override the config file for a single run.
 | `-toc` | `document.toc` |
 | `-footnotes <mode>` | `document.footnotes` |
 | `-linenumbers` | `code.line_numbers` |
+| `-watch` | re-render whenever the input, its local images (Markdown and HTML), the front matter `logo`, the config file or configured fonts change; needs a file input and output; stop with Ctrl-C |
 | `-q` | suppress warnings on stderr |
 
 ## Why it isn't just `AST → gofpdf`
