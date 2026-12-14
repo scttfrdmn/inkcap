@@ -137,4 +137,6 @@ jobs:
         run: |
           set -euo pipefail
           gh release edit "$TAG" --draft=false --verify-tag
-          gh release view "$TAG" --json isDraft -q .isDraft | grep -qx false
+          # no pipe into grep -q: under pipefail its early exit makes the status racy
+          draft=$(gh release view "$TAG" --json isDraft -q .isDraft)
+          [ "$draft" = false ] || { echo "::error::release is still a draft (isDraft=$draft)"; exit 1; }
