@@ -77,9 +77,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		quiet   = fs.Bool("q", false, "suppress warnings")
 		verbose = fs.Bool("v", false, "report which config files are used")
 		watch   = fs.Bool("watch", false, "re-render when the input, images, or config changes")
+		summary = fs.String("summary", "", "build one PDF from the .md files an mdBook-style SUMMARY.md links to, in order")
 	)
 	fs.Usage = func() {
-		fmt.Fprint(stderr, "usage: inkcap [flags] file.md   (use - to read stdin)\n       inkcap init [-force]\n       inkcap version\n\n")
+		fmt.Fprint(stderr, "usage: inkcap [flags] file.md   (use - to read stdin)\n       inkcap -o book.pdf [flags] a.md b.md ...   (or -summary SUMMARY.md)\n       inkcap init [-force]\n       inkcap version\n\n")
 		fmt.Fprintf(stderr, "config: %s\n\n", config.Path())
 		fs.PrintDefaults()
 	}
@@ -87,10 +88,24 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return 2 // flag has already printed the error and usage
 	}
-	if len(pos) != 1 {
+	inputs := pos
+	if *summary != "" {
+		if len(pos) > 0 {
+			fmt.Fprintln(stderr, "inkcap: give either -summary or input files, not both")
+			return 2
+		}
+		files, err := summaryFiles(*summary)
+		if err != nil {
+			fmt.Fprintln(stderr, "inkcap:", err)
+			return 1
+		}
+		inputs = files
+	}
+	if len(inputs) == 0 {
 		fs.Usage()
 		return 2
 	}
+	book := len(inputs) > 1 || *summary != ""
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
@@ -107,7 +122,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	cfg, cfgFiles, cfgWarn, err := config.LoadLayered(*cfgPath, projectDir(pos[0]))
+	cfg, cfgFiles, cfgWarn, err := config.LoadLayered(*cfgPath, projectDir(inputs[0]))
 	if err != nil {
 		return fail(err)
 	}
@@ -147,8 +162,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	// Resolve input and output. "-" means stdin / stdout; reading stdin with
 	// no -o writes the PDF to stdout, so inkcap works in a pipe.
-	in := pos[0]
+	in := inputs[0]
 	fromStdin := in == "-"
+	if book {
+		for _, f := range inputs {
+			if f == "-" {
+				return fail(fmt.Errorf("stdin (-) can't be one of several inputs"))
+			}
+		}
+		if *out == "" {
+			return fail(fmt.Errorf("%d inputs make one PDF: name it with -o", len(inputs)))
+		}
+	}
 	dst := *out
 	if dst == "" {
 		if fromStdin {
@@ -157,19 +182,33 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			dst = strings.TrimSuffix(in, filepath.Ext(in)) + ".pdf"
 		}
 	}
-	if !fromStdin && dst != "-" && samePath(in, dst) {
-		return fail(fmt.Errorf("output %s would overwrite the input; use -o to pick another name", dst))
+	for _, f := range inputs {
+		if f != "-" && dst != "-" && samePath(f, dst) {
+			return fail(fmt.Errorf("output %s would overwrite the input; use -o to pick another name", dst))
+		}
 	}
 	if *watch {
 		if fromStdin || dst == "-" {
 			return fail(fmt.Errorf("-watch requires a file input and file output"))
 		}
 		cleanArgs := withoutWatch(args)
-		previous := fileSnapshot(renderInputs(in, *cfgPath))
+		watchFiles := func() []string {
+			var files []string
+			if *summary != "" {
+				files = append(files, *summary)
+				if fresh, err := summaryFiles(*summary); err == nil {
+					inputs = fresh // a chapter added to SUMMARY.md is watched too
+				}
+			}
+			for _, f := range inputs {
+				files = append(files, renderInputs(f, *cfgPath)...)
+			}
+			return files
+		}
+		previous := fileSnapshot(watchFiles())
 		if code := run(cleanArgs, stdin, stdout, stderr); code != 0 {
 			return code
 		}
-		watchFiles := func() []string { return renderInputs(in, *cfgPath) }
 		for range time.NewTicker(500 * time.Millisecond).C {
 			current := fileSnapshot(watchFiles())
 			if snapshotsEqual(previous, current) {
@@ -186,18 +225,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	var src []byte
-	baseDir := "."
-	if fromStdin {
-		src, err = io.ReadAll(stdin)
-	} else {
-		src, err = os.ReadFile(in)
-		baseDir = filepath.Dir(in)
+	var chapters []pdfdoc.Chapter
+	for _, f := range inputs {
+		c := pdfdoc.Chapter{BaseDir: ".", Path: f}
+		if f == "-" {
+			c.Src, err = io.ReadAll(stdin)
+			c.Path = ""
+		} else {
+			c.Src, err = os.ReadFile(f)
+			c.BaseDir = filepath.Dir(f)
+		}
+		if err != nil {
+			return fail(err)
+		}
+		chapters = append(chapters, c)
 	}
-	if err != nil {
-		return fail(err)
-	}
-	doc, err := pdfdoc.Parse(src, baseDir, theme)
+	doc, err := pdfdoc.ParseBook(chapters, theme)
 	if err != nil {
 		return fail(err)
 	}
@@ -253,6 +296,38 @@ func sourceDateEpoch() (time.Time, bool, error) {
 		return time.Time{}, false, fmt.Errorf("SOURCE_DATE_EPOCH=%q is not a Unix timestamp; using the current time", v)
 	}
 	return time.Unix(n, 0).UTC(), true, nil
+}
+
+// summaryFiles lists the Markdown files an mdBook-style SUMMARY.md links to,
+// in order, resolved against its directory. External links, fragments-only
+// links and repeats are skipped.
+func summaryFiles(path string) ([]string, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	links, err := pdfdoc.MarkdownLinks(src)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	dir := filepath.Dir(path)
+	seen := map[string]bool{}
+	var files []string
+	for _, l := range links {
+		l, _, _ = strings.Cut(l, "#")
+		if l == "" || strings.Contains(l, "://") || !strings.EqualFold(filepath.Ext(l), ".md") {
+			continue
+		}
+		f := filepath.Join(dir, filepath.FromSlash(l))
+		if !seen[f] {
+			seen[f] = true
+			files = append(files, f)
+		}
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("%s links to no .md files", path)
+	}
+	return files, nil
 }
 
 // projectDir is where the search for a project .inkcap.toml starts: the

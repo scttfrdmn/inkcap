@@ -27,6 +27,8 @@ inkcap -toc -style nord doc.md
 inkcap doc.md -toc -o out.pdf      # flags may also follow the file
 cat doc.md | inkcap - > doc.pdf    # - reads stdin; writes stdout unless -o
 inkcap -watch doc.md               # re-render whenever the file, its images or the config change
+inkcap -o book.pdf intro.md ch/*.md  # several files make one PDF (a "book")
+inkcap -o book.pdf -summary SUMMARY.md   # chapter order from an mdBook SUMMARY.md
 inkcap version                     # print version, Go version, platform
 ```
 
@@ -213,6 +215,7 @@ Flags override the config file for a single run.
 | `-footnotes <mode>` | `document.footnotes` |
 | `-linenumbers` | `code.line_numbers` |
 | `-watch` | re-render whenever the input, its local images (Markdown and HTML), the front matter `logo`, the config file or configured fonts change; needs a file input and output; stop with Ctrl-C |
+| `-summary <file>` | build one PDF from the `.md` files a `SUMMARY.md` links to, in order (needs `-o`) |
 | `-q` | suppress warnings on stderr |
 | `-v` | report which config files are used |
 
@@ -331,6 +334,19 @@ coloured bar and a bold label, in the `[colors]` for that type.
 is just `\newpage` or `\pagebreak`, starts a new page. A break at the top of a page
 is ignored, so you never get blank pages. `h1_new_page = true` breaks before every
 H1 after the first.
+
+## Books: several files, one PDF
+
+`inkcap -o book.pdf a.md b.md …`, or `-summary SUMMARY.md` to take the chapters
+(and their order) from an mdBook-style summary, renders one PDF:
+
+- each chapter starts on a new page, and resolves its images relative to itself
+- the table of contents, section numbers and footnote numbers run through the book
+- title, metadata and any title page come from the first chapter
+- headings are scoped per chapter, so two chapters can both have an
+  "Overview"; `#x` links stay within their chapter, `other.md#x` jumps to that
+  chapter's heading and `other.md` to its start; a dead target is reported
+- `-watch` watches every chapter (and `SUMMARY.md`, so new chapters are picked up)
 
 ## Reproducible output
 

@@ -68,27 +68,48 @@ type Doc struct {
 }
 
 type builder struct {
-	t         *Theme
-	src       []byte
-	base      string // directory for resolving relative image paths
-	items     []Item
-	links     map[*canvas.FontFace]string
-	notes     map[*canvas.FontFace]int
-	body      map[int]Note
-	title     string
-	warn      []string
-	missing   map[rune]bool                           // runes already warned about, deduped
-	quotes    int                                     // blockquotes seen, for Bar IDs
-	inTable   bool                                    // building table cells: their widths are only known at layout
-	secs      [6]int                                  // section counters, for number_sections
-	mathCache map[string]mathResult                   // typeset formulas, by display|source
-	ids       map[string]bool                         // heading anchors handed out so far
-	monoFB    map[*canvas.FontFace][]*canvas.FontFace // code fallback faces, per primary
-	targets   []string                                // "#..." link targets, checked once all ids exist
+	t          *Theme
+	src        []byte
+	base       string // directory for resolving relative image paths
+	items      []Item
+	links      map[*canvas.FontFace]string
+	notes      map[*canvas.FontFace]int
+	body       map[int]Note
+	title      string
+	warn       []string
+	missing    map[rune]bool                           // runes already warned about, deduped
+	quotes     int                                     // blockquotes seen, for Bar IDs
+	inTable    bool                                    // building table cells: their widths are only known at layout
+	secs       [6]int                                  // section counters, for number_sections
+	mathCache  map[string]mathResult                   // typeset formulas, by display|source
+	prefix     string                                  // anchor scope of the current chapter (\"c2/\"); \"\" for a single file
+	chapters   map[string]string                       // book mode: absolute chapter path -> anchor prefix
+	noteOffset int                                     // book mode: footnote numbers used by earlier chapters
+	ids        map[string]bool                         // heading anchors handed out so far
+	monoFB     map[*canvas.FontFace][]*canvas.FontFace // code fallback faces, per primary
+	targets    []string                                // "#..." link targets, checked once all ids exist
 }
 
 // Parse converts markdown source into a block flow.
 func Parse(src []byte, baseDir string, t *Theme) (*Doc, error) {
+	return ParseBook([]Chapter{{Src: src, BaseDir: baseDir}}, t)
+}
+
+// Chapter is one source file of a document.
+type Chapter struct {
+	Src     []byte
+	BaseDir string // relative image paths resolve against this
+	Path    string // the file, for resolving links between chapters; may be ""
+}
+
+// ParseBook converts several Markdown files into one document. With a single
+// chapter it is exactly Parse. With more, each chapter starts on a new page;
+// heading anchors are scoped per chapter ("c2/setup"), so equal headings in
+// different files don't collide; "#x" links stay within their chapter,
+// "other.md#x" and "other.md" jump to that chapter's heading or start;
+// footnotes are numbered through the whole book. Title and metadata come from
+// the first chapter.
+func ParseBook(chapters []Chapter, t *Theme) (*Doc, error) {
 	exts := []goldmark.Extender{
 		extension.GFM, // tables, strikethrough, autolinks, task lists
 		extension.Footnote,
@@ -106,31 +127,91 @@ func Parse(src []byte, baseDir string, t *Theme) (*Doc, error) {
 		// kramdown and most static-site generators.
 		goldmark.WithParserOptions(parser.WithAttribute()),
 	)
-	meta, src, err := splitFrontMatter(src)
-	if err != nil {
-		return nil, err
-	}
-	root := md.Parser().Parse(text.NewReader(src))
 
 	b := &builder{
-		t: t, src: src, base: baseDir,
+		t:     t,
 		links: map[*canvas.FontFace]string{},
 		notes: map[*canvas.FontFace]int{},
 		body:  map[int]Note{},
+		ids:   map[string]bool{},
 	}
-	b.title = meta.Title // front matter wins over the first H1
-	b.blocks(root, 0, nil, nil, 0)
+	book := len(chapters) > 1
+	if book {
+		b.chapters = map[string]string{}
+		for i, c := range chapters {
+			if abs, err := filepath.Abs(c.Path); err == nil && c.Path != "" {
+				b.chapters[abs] = fmt.Sprintf("c%d/", i+1)
+			}
+		}
+	}
+	var meta Meta
+	for i, c := range chapters {
+		m, src, err := splitFrontMatter(c.Src)
+		if err != nil {
+			if c.Path != "" {
+				return nil, fmt.Errorf("%s: %w", c.Path, err)
+			}
+			return nil, err
+		}
+		if i == 0 {
+			meta = m
+			b.title = m.Title // front matter wins over the first H1
+		}
+		b.src, b.base = src, c.BaseDir
+		if book {
+			b.prefix = fmt.Sprintf("c%d/", i+1)
+			if i > 0 {
+				b.push(&PageBreak{}, 0, nil, nil)
+			}
+			b.ids[b.prefix] = true // "other.md" with no fragment lands here
+			b.push(&AnchorMark{Name: b.prefix}, 0, nil, nil)
+		}
+		b.blocks(md.Parser().Parse(text.NewReader(src)), 0, nil, nil, 0)
+		for n := range b.body {
+			b.noteOffset = max(b.noteOffset, n) // the next chapter's notes continue the count
+		}
+	}
 	b.checkTargets()
 	if t.TitlePage {
 		b.titlePage(meta)
 	}
-	if len(b.items) == 0 && len(b.body) == 0 {
+	if !hasContent(b.items) && len(b.body) == 0 {
 		b.warn = append(b.warn, "the input has no content; the PDF is a blank page")
 	}
 	return &Doc{
 		Items: b.items, Links: b.links, Notes: b.notes, Body: b.body,
 		Title: b.title, Meta: meta, Warn: b.warn, T: t,
 	}, nil
+}
+
+// MarkdownLinks returns the destinations of the links in src, in document
+// order (used to read an mdBook-style SUMMARY.md).
+func MarkdownLinks(src []byte) ([]string, error) {
+	_, body, err := splitFrontMatter(src)
+	if err != nil {
+		return nil, err
+	}
+	root := goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser().Parse(text.NewReader(body))
+	var out []string
+	err = ast.Walk(root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if l, ok := n.(*ast.Link); ok && entering {
+			out = append(out, string(l.Destination))
+		}
+		return ast.WalkContinue, nil
+	})
+	return out, err
+}
+
+// hasContent reports whether items holds anything but chapter scaffolding.
+func hasContent(items []Item) bool {
+	for _, it := range items {
+		switch it.B.(type) {
+		case *PageBreak, *AnchorMark:
+		default:
+			return true
+		}
+	}
+	return false
 }
 
 // Resources returns local files that can affect rendering of src. Paths are
@@ -578,15 +659,7 @@ func (b *builder) inline(n ast.Node, s style, out *[]Run) {
 			b.inline(v, ss, out)
 		case *ast.Link:
 			ls := s
-			ls.link = string(v.Destination)
-			if strings.HasPrefix(ls.link, "#") {
-				// In-document link: canvas turns "#name" into a GoTo to the
-				// anchor of that name. Match the decoded form of the slug.
-				if u, err := url.PathUnescape(ls.link); err == nil {
-					ls.link = u
-				}
-				b.targets = append(b.targets, ls.link[1:])
-			}
+			ls.link = b.resolveLink(string(v.Destination))
 			b.inline(v, ls, out)
 		case *ast.AutoLink:
 			ls := s
@@ -615,8 +688,9 @@ func (b *builder) inline(n ast.Node, s style, out *[]Run) {
 				continue
 			}
 			f := b.t.Text.Face(s.size, b.t.Link, canvas.FontSuperscript)
-			b.notes[f] = v.Index
-			*out = append(*out, Run{Face: f, Text: strconv.Itoa(v.Index)})
+			n := v.Index + b.noteOffset
+			b.notes[f] = n
+			*out = append(*out, Run{Face: f, Text: strconv.Itoa(n)})
 		case *ast.RawHTML:
 			// A tag, not text. goldmark emits the text between tags as
 			// ast.Text, so "strip" simply means: ignore the tags.
@@ -879,7 +953,7 @@ func (b *builder) block(n ast.Node, indent float64, bars []Bar, marker *Marker, 
 					b.warn = append(b.warn, w)
 				}
 			}
-			b.body[f.Index] = Note{Num: f.Index, Items: sub.items}
+			b.body[f.Index+b.noteOffset] = Note{Num: f.Index + b.noteOffset, Items: sub.items}
 		}
 		// Footnotes are not part of the flow: the paginator places them.
 
@@ -945,7 +1019,7 @@ func (b *builder) anchorID(plain string) string {
 			sb.WriteRune('-')
 		}
 	}
-	base := sb.String()
+	base := b.prefix + sb.String()
 	if b.ids == nil {
 		b.ids = map[string]bool{}
 	}
@@ -1056,7 +1130,7 @@ func (b *builder) child(t *Theme) *builder {
 func (b *builder) headingID(h *ast.Heading, plain string) string {
 	if v, ok := h.AttributeString("id"); ok {
 		if raw, ok := v.([]byte); ok && len(raw) > 0 {
-			id := string(raw)
+			id := b.prefix + string(raw)
 			if b.ids == nil {
 				b.ids = map[string]bool{}
 			}
@@ -1065,6 +1139,55 @@ func (b *builder) headingID(h *ast.Heading, plain string) string {
 		}
 	}
 	return b.anchorID(plain)
+}
+
+// resolveLink maps a link destination to what the PDF should point at.
+// "#x" becomes this chapter's anchor; in book mode "other.md#x" and
+// "other.md" become anchors in that chapter. Both kinds are recorded so
+// missing targets can be reported. Anything else is left alone.
+func (b *builder) resolveLink(dest string) string {
+	if strings.HasPrefix(dest, "#") {
+		// canvas turns "#name" into a GoTo to the anchor of that name; match
+		// the decoded form of the slug
+		frag := dest[1:]
+		if u, err := url.PathUnescape(frag); err == nil {
+			frag = u
+		}
+		b.targets = append(b.targets, b.prefix+frag)
+		return "#" + b.prefix + frag
+	}
+	if b.chapters == nil || strings.Contains(dest, ":") || strings.HasPrefix(dest, "//") {
+		return dest
+	}
+	path, frag, _ := strings.Cut(dest, "#")
+	if u, err := url.PathUnescape(path); err == nil {
+		path = u
+	}
+	abs, err := filepath.Abs(filepath.Join(b.base, filepath.FromSlash(path)))
+	if err != nil {
+		return dest
+	}
+	pre, ok := b.chapters[abs]
+	if !ok {
+		return dest // a file outside the book: leave the link as written
+	}
+	if u, err := url.PathUnescape(frag); err == nil {
+		frag = u
+	}
+	b.targets = append(b.targets, pre+frag)
+	return "#" + pre + frag
+}
+
+// displayTarget turns a scoped anchor ("c2/setup") back into how the link
+// was written ("chapter 2, #setup") for warnings.
+func displayTarget(name string) string {
+	if pre, frag, ok := strings.Cut(name, "/"); ok && strings.HasPrefix(pre, "c") {
+		if frag == "" {
+			return "chapter " + pre[1:]
+		}
+		return "#" + frag + " (chapter " + pre[1:] + ")"
+	}
+	return "#" + name
 }
 
 // checkTargets warns, once per name, about "#name" links with no heading of
@@ -1076,7 +1199,7 @@ func (b *builder) checkTargets() {
 			continue
 		}
 		seen[name] = true
-		b.warn = append(b.warn, fmt.Sprintf("link to #%s: no heading has that anchor", name))
+		b.warn = append(b.warn, fmt.Sprintf("link to %s: no heading has that anchor", displayTarget(name)))
 	}
 }
 

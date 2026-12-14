@@ -72,7 +72,6 @@ func TestDoubleDashEndsFlags(t *testing.T) {
 func TestUsageErrors(t *testing.T) {
 	for name, args := range map[string][]string{
 		"no file":      {},
-		"two files":    {"a.md", "b.md"},
 		"unknown flag": {"-nope", "a.md"},
 	} {
 		if code, _, _ := cli(t, "", args...); code != 2 {
@@ -242,5 +241,50 @@ func TestSourceDateEpoch(t *testing.T) {
 	t.Setenv("SOURCE_DATE_EPOCH", "yesterday")
 	if code, _, errOut := cli(t, "", "-o", filepath.Join(dir, "c.pdf"), in); code != 0 || !strings.Contains(errOut, "SOURCE_DATE_EPOCH") {
 		t.Errorf("malformed value: exit %d, stderr %q", code, errOut)
+	}
+}
+
+// Several inputs make one PDF ("book mode"): -o is required, stdin can't be a
+// chapter, and -summary takes the order from an mdBook-style SUMMARY.md.
+func TestBookMode(t *testing.T) {
+	dir := t.TempDir()
+	a := filepath.Join(dir, "a.md")
+	b := filepath.Join(dir, "sub", "b.md")
+	os.MkdirAll(filepath.Dir(b), 0o755)
+	os.WriteFile(a, []byte("# Intro\n\nSee [setup](sub/b.md#setup) and [all of b](sub/b.md).\n\n## Notes\n\nA[^1].\n\n[^1]: First note.\n"), 0o644)
+	os.WriteFile(b, []byte("# Setup\n\nBack to [intro](../a.md#intro), [local](#setup), [broken](../a.md#nope).\n\n## Notes\n\nB[^1].\n\n[^1]: Second note.\n"), 0o644)
+
+	if code, _, errOut := cli(t, "", a, b); code != 1 || !strings.Contains(errOut, "-o") {
+		t.Errorf("two inputs without -o: exit %d, %q", code, errOut)
+	}
+	if code, _, _ := cli(t, "", "-o", filepath.Join(dir, "x.pdf"), a, "-"); code != 1 {
+		t.Errorf("stdin as a chapter: exit %d, want 1", code)
+	}
+
+	out := filepath.Join(dir, "book.pdf")
+	code, stdout, errOut := cli(t, "", "-o", out, a, b)
+	if code != 0 || strings.TrimSpace(stdout) != out {
+		t.Fatalf("book: exit %d, stdout %q, stderr %s", code, stdout, errOut)
+	}
+	// The one broken cross-file link is reported; the good ones are not.
+	if !strings.Contains(errOut, "#nope") || strings.Count(errOut, "no heading has that anchor") != 1 {
+		t.Errorf("warnings = %q, want exactly the #nope one", errOut)
+	}
+	pdf, _ := os.ReadFile(out)
+	for _, dest := range []string{"/Dest(c2/setup)", "/Dest(c2/)", "/Dest(c1/intro)"} {
+		if !bytes.Contains(pdf, []byte(dest)) {
+			t.Errorf("PDF lacks link %s", dest)
+		}
+	}
+
+	// -summary: the same book from a SUMMARY.md.
+	sum := filepath.Join(dir, "SUMMARY.md")
+	os.WriteFile(sum, []byte("# Summary\n\n- [Intro](a.md)\n- [Setup](sub/b.md)\n- [Intro again](a.md#notes)\n- [Site](https://example.com)\n"), 0o644)
+	out2 := filepath.Join(dir, "book2.pdf")
+	if code, _, errOut := cli(t, "", "-q", "-o", out2, "-summary", sum); code != 0 {
+		t.Fatalf("-summary: exit %d: %s", code, errOut)
+	}
+	if code, _, _ := cli(t, "", "-o", out2, "-summary", sum, a); code != 2 {
+		t.Errorf("-summary plus files: exit %d, want 2", code)
 	}
 }
