@@ -6,6 +6,8 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-14
+
 ### Added
 - `-watch` polls the input, its local images, the front matter logo, the config
   file and configured fonts, and re-renders on change; a failed render is
@@ -18,6 +20,10 @@ All notable changes to inkcap. The format follows
   measurement with trailing spaces. The fork now carries only #400 and #401.
 - Building from source needs Go 1.26 or newer (golang.org/x/text 0.45);
   goldmark 1.8.7. CI and releases build with Go 1.27 (#126).
+
+### Fixed
+- The release workflow's publish check no longer pipes into `grep -q` under
+  `pipefail`, which made its status racy (#127).
 
 ## [0.7.0] — 2026-11-16
 
@@ -177,7 +183,8 @@ First release.
 - List bullet glyph follows nesting depth, not the millimetre inset (#5).
 - Definition lists render instead of flattening into paragraphs (#6).
 
-[Unreleased]: https://github.com/scttfrdmn/inkcap/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/scttfrdmn/inkcap/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/scttfrdmn/inkcap/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/scttfrdmn/inkcap/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/scttfrdmn/inkcap/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/scttfrdmn/inkcap/compare/v0.4.0...v0.5.0
