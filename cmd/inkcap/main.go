@@ -201,6 +201,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	if created, ok, err := sourceDateEpoch(); err != nil {
+		warn([]string{err.Error()})
+	} else if ok {
+		doc.Created = created
+	}
 
 	if dst == "-" {
 		if err := doc.Render(stdout, *title); err != nil {
@@ -232,6 +237,22 @@ func withoutWatch(args []string) []string {
 		out = append(out, arg)
 	}
 	return out
+}
+
+// sourceDateEpoch reads SOURCE_DATE_EPOCH (https://reproducible-builds.org):
+// a Unix timestamp to use as the PDF's creation date, so the same input gives
+// byte-identical output. Unset means "now"; a malformed value is reported and
+// ignored.
+func sourceDateEpoch() (time.Time, bool, error) {
+	v := os.Getenv("SOURCE_DATE_EPOCH")
+	if v == "" {
+		return time.Time{}, false, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		return time.Time{}, false, fmt.Errorf("SOURCE_DATE_EPOCH=%q is not a Unix timestamp; using the current time", v)
+	}
+	return time.Unix(n, 0).UTC(), true, nil
 }
 
 // projectDir is where the search for a project .inkcap.toml starts: the

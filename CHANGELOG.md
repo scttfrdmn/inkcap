@@ -7,6 +7,11 @@ All notable changes to inkcap. The format follows
 ## [Unreleased]
 
 ### Added
+- Reproducible output: the same input renders byte-identically, and
+  `SOURCE_DATE_EPOCH` fixes the PDF creation date (#88). Two sources of
+  run-to-run variation were fixed in the canvas fork: a font-style tie
+  (superscript footnote numbers) broken by map iteration order, and the
+  current time stamped into embedded fonts' `head.modified`.
 - GitHub Action: `uses: scttfrdmn/inkcap@<tag>` installs a checksum-verified
   release binary for the runner and renders the given files (globs allowed),
   with `args`, `output-dir`, and `pdfs`/`version` outputs (#86).

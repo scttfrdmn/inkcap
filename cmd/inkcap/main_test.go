@@ -214,3 +214,33 @@ func TestProjectConfig(t *testing.T) {
 		t.Error("the project's page.size = letter was not applied")
 	}
 }
+
+// SOURCE_DATE_EPOCH fixes the creation date, so two runs give identical
+// files; a malformed value warns and falls back to the current time.
+func TestSourceDateEpoch(t *testing.T) {
+	dir := t.TempDir()
+	in := writeMD(t, dir, "doc.md")
+	render := func(dst string) []byte {
+		if code, _, errOut := cli(t, "", "-q", "-o", dst, in); code != 0 {
+			t.Fatalf("exit %d: %s", code, errOut)
+		}
+		b, err := os.ReadFile(dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	t.Setenv("SOURCE_DATE_EPOCH", "1767225600") // 2026-01-01T00:00:00Z
+	a := render(filepath.Join(dir, "a.pdf"))
+	b := render(filepath.Join(dir, "b.pdf"))
+	if !bytes.Equal(a, b) {
+		t.Error("two renders with SOURCE_DATE_EPOCH differ")
+	}
+	if !bytes.Contains(a, []byte("D:20260101000000Z")) {
+		t.Error("SOURCE_DATE_EPOCH not used as the creation date")
+	}
+	t.Setenv("SOURCE_DATE_EPOCH", "yesterday")
+	if code, _, errOut := cli(t, "", "-o", filepath.Join(dir, "c.pdf"), in); code != 0 || !strings.Contains(errOut, "SOURCE_DATE_EPOCH") {
+		t.Errorf("malformed value: exit %d, stderr %q", code, errOut)
+	}
+}

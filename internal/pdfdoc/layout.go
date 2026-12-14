@@ -427,7 +427,9 @@ func (d *Doc) Render(w io.Writer, title string) error {
 		title = d.Title
 	}
 
-	p := pdf.New(w, t.PageW, t.PageH, nil)
+	opts := pdf.DefaultOptions
+	opts.CreationDate = d.Created
+	p := pdf.New(w, t.PageW, t.PageH, &opts)
 	p.SetInfo(title, d.Meta.Subject, d.Meta.Keywords, d.Meta.Author, "inkcap")
 	ctx := canvas.NewContext(p)
 	ctx.SetCoordSystem(canvas.CartesianIV) // origin top-left, y grows downward

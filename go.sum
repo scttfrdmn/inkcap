@@ -50,8 +50,8 @@ github.com/hexops/gotextdiff v1.0.3 h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUq
 github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg=
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 h1:Jamvg5psRIccs7FGNTlIRMkT8wgtp5eCXdBlqhYGL6U=
 github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/scttfrdmn/canvas v0.0.0-20261214065100-0e008e4c686a h1:Lzt059Hsq/UmB59w/cI6WWFCpqDWAdsH2kUi9THRXHA=
-github.com/scttfrdmn/canvas v0.0.0-20261214065100-0e008e4c686a/go.mod h1:YIZ5jC60PQY2mb9xtyRDssMBZa++LRz50lKAIjjmNO4=
+github.com/scttfrdmn/canvas v0.0.0-20261214212801-392d7b7f9a98 h1:aV/u3LUywqulVGtAAieGTDKBVs3IMBXGof5qwNvnTOc=
+github.com/scttfrdmn/canvas v0.0.0-20261214212801-392d7b7f9a98/go.mod h1:YIZ5jC60PQY2mb9xtyRDssMBZa++LRz50lKAIjjmNO4=
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c h1:km8GpoQut05eY3GiYWEedbTT0qnSxrCjsVbb7yKY1KE=
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c/go.mod h1:cNQ3dwVJtS5Hmnjxy6AgTPd0Inb3pW05ftPSX7NZO7Q=
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqdkI8FSpFyZDtCVBc2VmejdNrm5rRQ=
