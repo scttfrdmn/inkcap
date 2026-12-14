@@ -218,12 +218,13 @@ the page they land on. Neither is expressible in a draw-as-you-go loop.
 `paginate` is pure and returns `[]Page`; `draw` consumes it.
 
 > **canvas fork.** inkcap builds against
-> [`github.com/scttfrdmn/canvas`](https://github.com/scttfrdmn/canvas/tree/inkcap), which is
-> tdewolff/canvas at the commit inkcap pinned, with its module path renamed and one fix
-> applied: [tdewolff/canvas#397](https://github.com/tdewolff/canvas/pull/397), a text shift
-> after an unused soft hyphen or zero-width space. The fork is renamed rather than wired in
-> with a `replace` directive so `go install` keeps working. inkcap goes back to upstream
-> once #397 is merged.
+> [`github.com/scttfrdmn/canvas`](https://github.com/scttfrdmn/canvas/tree/inkcap-2): current
+> tdewolff/canvas master, which already includes inkcap's fixes #397, #398 and #399, with its
+> module path renamed and two pending fixes applied:
+> [#400](https://github.com/tdewolff/canvas/pull/400) (a path's depth below the baseline, for
+> inline math) and [#401](https://github.com/tdewolff/canvas/pull/401) (a missing glyph in
+> formulas). The fork is renamed rather than wired in with a `replace` directive so
+> `go install` keeps working. inkcap goes back to upstream once those two are resolved.
 
 ## The Block contract
 
