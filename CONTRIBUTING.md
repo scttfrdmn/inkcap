@@ -6,7 +6,7 @@ very welcome.
 
 ## Getting started
 
-You need Go 1.25 or newer. There are no other build dependencies; the fonts are
+You need Go 1.26 or newer. There are no other build dependencies; the fonts are
 embedded and everything else is a Go module.
 
 ```
