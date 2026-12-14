@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -61,6 +62,9 @@ type Doc struct {
 	Meta      Meta // from front matter, if any
 	Warn      []string
 	T         *Theme
+	// Created is the PDF's creation date; zero means the time of rendering.
+	// Set it (inkcap uses SOURCE_DATE_EPOCH) for byte-identical output.
+	Created time.Time
 }
 
 type builder struct {

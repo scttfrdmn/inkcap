@@ -254,7 +254,7 @@ the page they land on. Neither is expressible in a draw-as-you-go loop.
 > module path renamed and two pending fixes applied:
 > [#400](https://github.com/tdewolff/canvas/pull/400) (a path's depth below the baseline, for
 > inline math) and [#401](https://github.com/tdewolff/canvas/pull/401) (a missing glyph in
-> formulas). The fork is renamed rather than wired in with a `replace` directive so
+> formulas), plus fixes for byte-identical output. The fork is renamed rather than wired in with a `replace` directive so
 > `go install` keeps working. inkcap goes back to upstream once those two are resolved.
 
 ## The Block contract
@@ -331,6 +331,17 @@ coloured bar and a bold label, in the `[colors]` for that type.
 is just `\newpage` or `\pagebreak`, starts a new page. A break at the top of a page
 is ignored, so you never get blank pages. `h1_new_page = true` breaks before every
 H1 after the first.
+
+## Reproducible output
+
+The same input and config give byte-identical PDFs, except for the creation
+date. Set [`SOURCE_DATE_EPOCH`](https://reproducible-builds.org/docs/source-date-epoch/)
+(a Unix timestamp) to fix that too, so PDFs can be diffed, cached, or checked
+into a repo without spurious changes:
+
+```sh
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) inkcap doc.md
+```
 
 ## Front matter
 

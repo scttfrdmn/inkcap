@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/scttfrdmn/canvas"
 	"github.com/scttfrdmn/inkcap/internal/config"
@@ -626,5 +627,39 @@ func TestTitlePage(t *testing.T) {
 	// Off by default.
 	if _, ok := parse(t, src, theme(t, nil)).Items[0].B.(*TitlePage); ok {
 		t.Error("cover added with title_page off")
+	}
+}
+
+// With a fixed creation date, the same input renders byte-identically, every
+// time (#88). Font-style ties (superscript footnote numbers) used to be broken
+// by map iteration order inside canvas, so the output varied run to run.
+func TestReproducibleOutput(t *testing.T) {
+	th := theme(t, func(c *config.Config) { c.Document.TOC = true })
+	png := writePNG(t, 60, 30)
+	src := "---\ntitle: Repro\nauthor: A\n---\n\n# Repro\n\nText with a note[^1] and a [link](https://x.y) and $\\frac{a}{b}$.\n\n" +
+		"## Code\n\n```go\nfunc f() {}\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n> [!NOTE]\n> An alert.\n\n![fig](" + png + ")\n\n[^1]: The note *text*.\n"
+	render := func() []byte {
+		d := parse(t, src, th)
+		d.Created = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+		var buf bytes.Buffer
+		if err := d.Render(&buf, ""); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	first := render()
+	if !bytes.Contains(first, []byte("D:20260102030405Z")) {
+		t.Error("the fixed creation date is not in the PDF")
+	}
+	for i := 0; i < 5; i++ {
+		if !bytes.Equal(first, render()) {
+			t.Fatalf("render %d differs from the first", i+2)
+		}
+	}
+	// Embedded font programs used to carry the current time (tdewolff/font
+	// stamps head.modified), so renders a second apart differed.
+	time.Sleep(1100 * time.Millisecond)
+	if !bytes.Equal(first, render()) {
+		t.Fatal("a render more than a second later differs from the first")
 	}
 }
