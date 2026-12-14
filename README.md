@@ -69,8 +69,18 @@ are Developer ID signed and notarized, so Gatekeeper runs them as downloaded.
 
 `~/.inkcap/config.toml`, created by `inkcap init` with every default written
 out and annotated. Override the location with `-config` or `$INKCAP_CONFIG`.
-Flags beat the file; the file beats the built-in defaults. A missing file is
-not an error. Unknown keys (usually typos) are reported as warnings; invalid
+
+A repository can carry its house style in a **`.inkcap.toml`**: inkcap uses the
+nearest one in the document's directory or any parent (the working directory
+when reading stdin). Settings layer, each overriding only the keys it sets:
+
+```
+built-in defaults  <  user config  <  project .inkcap.toml  <  flags
+```
+
+Relative font paths resolve against the file they're written in, so a project
+config can point at fonts committed to the repo. `-v` prints the config files in
+use. A missing file is not an error. Unknown keys (usually typos) are reported as warnings; invalid
 values (a bad colour, an unknown paper size, a negative length) are errors that
 name the key.
 
@@ -177,7 +187,7 @@ Flags override the config file for a single run.
 |---|---|
 | `-o <file>` | output path, or `-` for stdout (default: input with `.pdf`; stdout when the input is `-`). Written atomically, and never over the input. |
 | `-title <s>` | document title (default: first H1) |
-| `-config <file>` | config location (also `$INKCAP_CONFIG`) |
+| `-config <file>` | user config location (also `$INKCAP_CONFIG`); a project `.inkcap.toml` still layers on top |
 | `-paper <size>` | `page.size` |
 | `-style <name>` | `code.style` |
 | `-margin <mm>` | all four `page.margin_*` |
@@ -186,6 +196,7 @@ Flags override the config file for a single run.
 | `-linenumbers` | `code.line_numbers` |
 | `-watch` | re-render whenever the input, its local images (Markdown and HTML), the front matter `logo`, the config file or configured fonts change; needs a file input and output; stop with Ctrl-C |
 | `-q` | suppress warnings on stderr |
+| `-v` | report which config files are used |
 
 ## Why it isn't just `AST → gofpdf`
 

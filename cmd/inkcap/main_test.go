@@ -186,3 +186,31 @@ func TestWriteAtomicOnFailure(t *testing.T) {
 		t.Errorf("mode %v, want 0644", fi.Mode().Perm())
 	}
 }
+
+// A project .inkcap.toml next to (or above) the document applies, and -v
+// reports the files used.
+func TestProjectConfig(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "docs")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".inkcap.toml"), []byte("[page]\nsize = \"letter\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in := writeMD(t, sub, "doc.md")
+	code, _, errOut := cli(t, "", "-v", in)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !strings.Contains(errOut, filepath.Join(dir, ".inkcap.toml")) {
+		t.Errorf("-v didn't report the project file: %q", errOut)
+	}
+	pdf, err := os.ReadFile(strings.TrimSuffix(in, ".md") + ".pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(pdf, []byte("/MediaBox[0 0 612 792]")) {
+		t.Error("the project's page.size = letter was not applied")
+	}
+}
