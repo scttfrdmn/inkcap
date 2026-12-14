@@ -7,6 +7,9 @@ All notable changes to inkcap. The format follows
 ## [Unreleased]
 
 ### Added
+- GitHub Action: `uses: scttfrdmn/inkcap@<tag>` installs a checksum-verified
+  release binary for the runner and renders the given files (globs allowed),
+  with `args`, `output-dir`, and `pdfs`/`version` outputs (#86).
 - Per-project config: the nearest `.inkcap.toml` in the document's directory or
   a parent layers over the user config (defaults < user < project < flags);
   relative font paths resolve against their config file; `-v` reports the files

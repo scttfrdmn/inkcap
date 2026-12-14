@@ -1,0 +1,48 @@
+name: inkcap
+description: Render Markdown to typeset PDF with inkcap (one static binary; no browser, no LaTeX).
+author: Scott Friedman
+branding:
+  icon: file-text
+  color: gray-dark
+
+inputs:
+  files:
+    description: Markdown files to render, separated by spaces or newlines. Shell globs are expanded (e.g. docs/*.md).
+    required: true
+  args:
+    description: Extra inkcap flags for every file, e.g. "-toc -paper letter". A repo's .inkcap.toml is picked up automatically.
+    required: false
+    default: ""
+  version:
+    description: inkcap release to use, e.g. "v0.8.0" or "latest". Defaults to the version of this action's tag, else latest.
+    required: false
+    default: ""
+  output-dir:
+    description: Directory for the PDFs. Default is next to each input (doc.md -> doc.pdf).
+    required: false
+    default: ""
+
+outputs:
+  pdfs:
+    description: Newline-separated paths of the PDFs written.
+    value: ${{ steps.render.outputs.pdfs }}
+  version:
+    description: The inkcap version that was used.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        INKCAP_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action/install.sh"
+    - id: render
+      shell: bash
+      env:
+        INKCAP_FILES: ${{ inputs.files }}
+        INKCAP_ARGS: ${{ inputs.args }}
+        INKCAP_OUTDIR: ${{ inputs.output-dir }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action/render.sh"
