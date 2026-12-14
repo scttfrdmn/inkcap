@@ -516,3 +516,64 @@ func TestGitHubAlerts(t *testing.T) {
 		t.Errorf("one-line marker should be a plain quote, got %q", got)
 	}
 }
+
+// ParseBook: chapters start on new pages, anchors are scoped per chapter so
+// equal headings don't collide, footnotes number through the book, and the
+// title comes from the first chapter.
+func TestParseBook(t *testing.T) {
+	th := theme(t, nil)
+	d, err := ParseBook([]Chapter{
+		{Src: []byte("---\ntitle: The Book\n---\n# Intro\n\nA[^1].\n\n## Setup\n\n[^1]: one\n"), BaseDir: ".", Path: "a.md"},
+		{Src: []byte("# Intro\n\nB[^1] and [x](#setup).\n\n## Setup\n\n[^1]: two\n"), BaseDir: ".", Path: "b.md"},
+	}, th)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Title != "The Book" {
+		t.Errorf("title = %q", d.Title)
+	}
+	var ids []string
+	breaks := 0
+	for _, it := range d.Items {
+		switch v := it.B.(type) {
+		case *Heading:
+			ids = append(ids, v.ID)
+		case *PageBreak:
+			breaks++
+		}
+	}
+	if strings.Join(ids, " ") != "c1/intro c1/setup c2/intro c2/setup" {
+		t.Errorf("ids = %v", ids)
+	}
+	if breaks != 1 {
+		t.Errorf("%d page breaks, want 1 (before chapter 2)", breaks)
+	}
+	if len(d.Body) != 2 || d.Body[1].Num != 1 || d.Body[2].Num != 2 {
+		t.Errorf("footnotes = %v, want 1 and 2", d.Body)
+	}
+	if len(d.Warn) != 0 {
+		t.Errorf("warnings: %v", d.Warn)
+	}
+	// The TOC follows the first chapter's title (the chapter-start anchor
+	// comes before it and must not push the TOC ahead of the title).
+	toc := []Item{{B: &Heading{Level: 2, Plain: "Contents", fromTOC: true}}}
+	spliced := spliceTOC(d.Items, toc)
+	titleAt, tocAt := -1, -1
+	for i, it := range spliced {
+		if h, ok := it.B.(*Heading); ok {
+			if h.fromTOC && tocAt < 0 {
+				tocAt = i
+			} else if h.ID == "c1/intro" {
+				titleAt = i
+			}
+		}
+	}
+	if titleAt < 0 || tocAt < titleAt {
+		t.Errorf("TOC at %d, first title at %d: the contents must follow the title", tocAt, titleAt)
+	}
+	// A single chapter is exactly Parse: no prefixes, no scaffolding.
+	one, _ := ParseBook([]Chapter{{Src: []byte("# Intro\n"), BaseDir: "."}}, th)
+	if h := one.Items[0].B.(*Heading); h.ID != "intro" {
+		t.Errorf("single chapter id = %q, want intro", h.ID)
+	}
+}

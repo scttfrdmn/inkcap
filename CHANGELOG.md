@@ -7,6 +7,10 @@ All notable changes to inkcap. The format follows
 ## [Unreleased]
 
 ### Added
+- Books: `inkcap -o book.pdf a.md b.md …` or `-summary SUMMARY.md` renders several
+  files into one PDF, each chapter on a new page, with one TOC and continuous
+  footnote numbers; anchors are scoped per chapter and `other.md#x` links work
+  between chapters; `-watch` follows every chapter (#87).
 - Reproducible output: the same input renders byte-identically, and
   `SOURCE_DATE_EPOCH` fixes the PDF creation date (#88). Two sources of
   run-to-run variation were fixed in the canvas fork: a font-style tie

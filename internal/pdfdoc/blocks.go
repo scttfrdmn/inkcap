@@ -893,3 +893,16 @@ func (tp *TitlePage) Draw(r *Rctx, x, y, w float64) {
 		cy += txt.Height
 	}
 }
+
+// AnchorMark is a zero-height named destination: in book mode it marks where
+// each chapter starts, so links to "chapter.md" land there.
+type AnchorMark struct {
+	base
+	Name string
+}
+
+func (*AnchorMark) Measure(float64) float64 { return 0 }
+func (a *AnchorMark) Split(w, avail float64) (Block, Block, bool) {
+	return a, nil, true
+}
+func (a *AnchorMark) Draw(r *Rctx, x, y, w float64) { r.Anchor(a.Name, x, y) }

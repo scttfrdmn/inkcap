@@ -335,15 +335,21 @@ func spliceTOC(items, toc []Item) []Item {
 		return items
 	}
 	at := 0
-	if len(items) > 0 {
-		if _, ok := items[0].B.(*TitlePage); ok {
+	for at < len(items) {
+		if _, ok := items[at].B.(*AnchorMark); !ok {
+			break
+		}
+		at++ // a book's chapter-start anchor comes before its title
+	}
+	if len(items) > at {
+		if _, ok := items[at].B.(*TitlePage); ok {
 			// The cover is the title: the contents come straight after it,
 			// before the first heading.
-			out := append([]Item{items[0]}, toc...)
-			return append(out, items[1:]...)
+			out := append(slices.Clone(items[:at+1]), toc...)
+			return append(out, items[at+1:]...)
 		}
-		if h, ok := items[0].B.(*Heading); ok && h.Level == 1 {
-			at = 1
+		if h, ok := items[at].B.(*Heading); ok && h.Level == 1 {
+			at++
 			// keep any lead paragraph with the title (up to the next heading
 			// or page break, so the TOC stays on the title's page)
 			for at < len(items) {
