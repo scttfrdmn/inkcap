@@ -46,7 +46,14 @@ if [ -z "$want" ] || [ "$want" != "$got" ]; then
   echo "::error::checksum mismatch for $asset (want ${want:-none}, got $got)"; exit 1
 fi
 
-if [ "$ext" = zip ]; then unzip -oq "$asset" inkcap.exe; else tar xzf "$asset" inkcap; fi
+if [ "$ext" = tar.gz ]; then
+  tar xzf "$asset" inkcap
+elif command -v unzip >/dev/null; then
+  unzip -oq "$asset" inkcap.exe
+else
+  # Git Bash on Windows runners has no unzip; PowerShell always exists there
+  powershell -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath '$asset' -DestinationPath . -Force"
+fi
 echo "$dir" >> "$GITHUB_PATH"
 echo "version=$version" >> "$GITHUB_OUTPUT"
 "$dir/inkcap" version
