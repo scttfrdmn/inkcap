@@ -161,3 +161,71 @@ func TestLoadInvalidNamesFile(t *testing.T) {
 		t.Errorf("err = %v, want it to name the file and colors.link", err)
 	}
 }
+
+// Layers: defaults < user file < nearest project .inkcap.toml (found by
+// walking up from the document's directory). Each layer overrides only what it
+// sets, relative font paths resolve against their own file, and unknown keys
+// are reported against the file that has them.
+func TestLoadLayered(t *testing.T) {
+	root := t.TempDir()
+	user := filepath.Join(root, "user.toml")
+	if err := os.WriteFile(user, []byte("[typography]\nbody_size = 11\n[page]\nsize = \"letter\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	proj := filepath.Join(root, "repo")
+	deep := filepath.Join(proj, "docs", "guide")
+	if err := os.MkdirAll(filepath.Join(proj, "fonts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	projFile := filepath.Join(proj, ProjectFile)
+	body := "[typography]\nbody_size = 12\n[fonts]\nfallback = [\"fonts/Noto.otf\", \"/abs/Other.otf\"]\n[fonts.text]\nregular = \"fonts/Serif.ttf\"\n[typografy]\nx = 1\n"
+	if err := os.WriteFile(projFile, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	c, files, warn, err := LoadLayered(user, deep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 || files[0] != user || files[1] != projFile {
+		t.Errorf("files = %v, want [user, project]", files)
+	}
+	if c.Type.BodySize != 12 {
+		t.Errorf("body_size = %v, want the project's 12", c.Type.BodySize)
+	}
+	if c.Page.Size != "letter" {
+		t.Errorf("page.size = %q, want the user's letter (the project doesn't set it)", c.Page.Size)
+	}
+	if want := filepath.Join(proj, "fonts", "Serif.ttf"); c.Fonts.Text.Regular != want {
+		t.Errorf("fonts.text.regular = %q, want %q (relative to the project file)", c.Fonts.Text.Regular, want)
+	}
+	if c.Fonts.Fallback[0] != filepath.Join(proj, "fonts", "Noto.otf") || c.Fonts.Fallback[1] != "/abs/Other.otf" {
+		t.Errorf("fallback = %v", c.Fonts.Fallback)
+	}
+	if len(warn) == 0 || !strings.Contains(strings.Join(warn, "\n"), "typografy") {
+		t.Errorf("warnings = %v, want the unknown typografy table reported", warn)
+	}
+	for _, w := range warn {
+		if !strings.Contains(w, projFile) {
+			t.Errorf("warning %q doesn't name the project file", w)
+		}
+	}
+
+	// No project file above an unrelated directory; startDir "" skips the search.
+	if _, files, _, _ := LoadLayered(user, root); len(files) != 1 {
+		t.Errorf("unrelated dir: files = %v, want only the user file", files)
+	}
+	if _, files, _, _ := LoadLayered(user, ""); len(files) != 1 {
+		t.Errorf("no startDir: files = %v", files)
+	}
+	// A project file that's invalid is reported with the files involved.
+	if err := os.WriteFile(projFile, []byte("[colors]\nlink = \"blue\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := LoadLayered(user, deep); err == nil || !strings.Contains(err.Error(), projFile) {
+		t.Errorf("err = %v, want it to name the project file", err)
+	}
+}

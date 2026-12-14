@@ -6,6 +6,12 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+### Added
+- Per-project config: the nearest `.inkcap.toml` in the document's directory or
+  a parent layers over the user config (defaults < user < project < flags);
+  relative font paths resolve against their config file; `-v` reports the files
+  used; `-watch` also watches the project file (#85).
+
 ## [0.7.1] — 2026-12-14
 
 ### Added

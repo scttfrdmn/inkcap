@@ -167,37 +167,135 @@ func Path() string {
 	return filepath.Join(home, Dir, "config.toml")
 }
 
+// ProjectFile is the per-project config file name, found by walking up from
+// the document's directory.
+const ProjectFile = ".inkcap.toml"
+
 // Load reads path (or the default location) over the built-in defaults. A
 // missing file is not an error. The returned warnings name keys in the file
 // that inkcap doesn't recognise (usually typos), which would otherwise be
-// silently ignored.
+// silently ignored. It does not look for a project file; see LoadLayered.
 func Load(path string) (Config, []string, error) {
+	c, _, warn, err := LoadLayered(path, "")
+	return c, warn, err
+}
+
+// LoadLayered builds the configuration in layers, each overriding only the
+// keys it sets: the built-in defaults, then the user file (userPath, else
+// $INKCAP_CONFIG, else ~/.inkcap/config.toml), then the nearest ProjectFile
+// found by walking up from startDir (skipped when startDir is ""). Command-line
+// flags are applied by the caller on top. It returns the config, the files
+// that were read (in order), and warnings for unknown keys. Missing files are
+// not errors; the result is validated once all layers are applied.
+//
+// Relative font paths in a file are resolved against that file's directory,
+// so a project config can point at fonts kept in the repository.
+func LoadLayered(userPath, startDir string) (Config, []string, []string, error) {
 	c := Default()
-	if path == "" {
-		path = Path()
+	var files, warn []string
+	if userPath == "" {
+		userPath = Path()
 	}
-	if path == "" {
-		return c, nil, nil
+	layers := []string{userPath}
+	if startDir != "" {
+		if p := FindProject(startDir); p != "" && !sameFile(p, userPath) {
+			layers = append(layers, p)
+		}
 	}
+	for _, path := range layers {
+		if path == "" {
+			continue
+		}
+		used, w, err := decodeLayer(path, &c)
+		if err != nil {
+			return c, files, warn, err
+		}
+		if used {
+			files = append(files, path)
+			warn = append(warn, w...)
+		}
+	}
+	if err := c.Validate(); err != nil {
+		if len(files) > 0 {
+			return c, files, warn, fmt.Errorf("%s: %w", strings.Join(files, ", "), err)
+		}
+		return c, files, warn, err
+	}
+	return c, files, warn, nil
+}
+
+// FindProject returns the nearest ProjectFile in dir or one of its parents,
+// or "" if there is none.
+func FindProject(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	for {
+		p := filepath.Join(abs, ProjectFile)
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+			return p
+		}
+		parent := filepath.Dir(abs)
+		if parent == abs {
+			return ""
+		}
+		abs = parent
+	}
+}
+
+// decodeLayer decodes one config file over c. It reports whether the file
+// existed, and warnings for keys inkcap doesn't recognise.
+func decodeLayer(path string, c *Config) (bool, []string, error) {
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return c, nil, nil
+		return false, nil, nil
 	}
 	if err != nil {
-		return c, nil, err
+		return false, nil, err
 	}
-	md, err := toml.Decode(string(b), &c)
+	md, err := toml.Decode(string(b), c)
 	if err != nil {
-		return c, nil, fmt.Errorf("%s: %w", path, err)
+		return true, nil, fmt.Errorf("%s: %w", path, err)
 	}
 	var warn []string
 	for _, k := range md.Undecoded() {
 		warn = append(warn, fmt.Sprintf("%s: unknown config key %q", path, k.String()))
 	}
-	if err := c.Validate(); err != nil {
-		return c, warn, fmt.Errorf("%s: %w", path, err)
+	// Resolve the font paths this file set against its own directory.
+	dir := filepath.Dir(path)
+	rel := func(p string) string {
+		if p == "" || filepath.IsAbs(p) || strings.HasPrefix(p, "~") {
+			return p
+		}
+		return filepath.Join(dir, p)
 	}
-	return c, warn, nil
+	for _, f := range []struct {
+		table string
+		face  *Face
+	}{{"text", &c.Fonts.Text}, {"mono", &c.Fonts.Mono}} {
+		for key, field := range map[string]*string{
+			"regular": &f.face.Regular, "bold": &f.face.Bold,
+			"italic": &f.face.Italic, "bold_italic": &f.face.BoldItalic,
+		} {
+			if md.IsDefined("fonts", f.table, key) {
+				*field = rel(*field)
+			}
+		}
+	}
+	if md.IsDefined("fonts", "fallback") {
+		for i, p := range c.Fonts.Fallback {
+			c.Fonts.Fallback[i] = rel(p)
+		}
+	}
+	return true, warn, nil
+}
+
+// sameFile reports whether a and b are the same existing file.
+func sameFile(a, b string) bool {
+	fa, err1 := os.Stat(a)
+	fb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }
 
 // numField pairs a config key with its numeric value, for range checks.

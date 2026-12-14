@@ -67,7 +67,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var (
 		out     = fs.String("o", "", "output file, or - for stdout (default: input with .pdf; stdout when reading stdin)")
 		title   = fs.String("title", "", "document title (default: first H1)")
-		cfgPath = fs.String("config", "", "config file (default: ~/.inkcap/config.toml)")
+		cfgPath = fs.String("config", "", "user config file (default: $INKCAP_CONFIG or ~/.inkcap/config.toml); a project's .inkcap.toml layers on top")
 		paper   = fs.String("paper", "", "override page size: a4 | letter | legal | a5")
 		style   = fs.String("style", "", "override chroma syntax style")
 		margin  = fs.Float64("margin", 0, "override all margins, in mm")
@@ -75,6 +75,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		notes   = fs.String("footnotes", "", "override footnote placement: page | end | none")
 		nums    = fs.Bool("linenumbers", false, "number lines in code blocks")
 		quiet   = fs.Bool("q", false, "suppress warnings")
+		verbose = fs.Bool("v", false, "report which config files are used")
 		watch   = fs.Bool("watch", false, "re-render when the input, images, or config changes")
 	)
 	fs.Usage = func() {
@@ -106,11 +107,18 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	cfg, cfgWarn, err := config.Load(*cfgPath)
+	cfg, cfgFiles, cfgWarn, err := config.LoadLayered(*cfgPath, projectDir(pos[0]))
 	if err != nil {
 		return fail(err)
 	}
 	warn(cfgWarn)
+	if *verbose {
+		if len(cfgFiles) == 0 {
+			fmt.Fprintln(stderr, "inkcap: config: built-in defaults (no config file)")
+		} else {
+			fmt.Fprintln(stderr, "inkcap: config:", strings.Join(cfgFiles, " < "))
+		}
+	}
 
 	// Flags win over the file.
 	if *paper != "" {
@@ -226,8 +234,17 @@ func withoutWatch(args []string) []string {
 	return out
 }
 
+// projectDir is where the search for a project .inkcap.toml starts: the
+// input file's directory, or the working directory when reading stdin.
+func projectDir(input string) string {
+	if input == "-" {
+		return "."
+	}
+	return filepath.Dir(input)
+}
+
 func renderInputs(input, configPath string) []string {
-	cfg, _, _ := config.Load(configPath)
+	cfg, _, _, _ := config.LoadLayered(configPath, projectDir(input))
 	files := []string{input}
 	if configPath == "" {
 		configPath = config.Path()
@@ -235,6 +252,12 @@ func renderInputs(input, configPath string) []string {
 	if configPath != "" {
 		files = append(files, configPath)
 	}
+	// Watch where a project config is, or would be: the nearest existing one,
+	// and the input's own directory so a newly created one is noticed.
+	if p := config.FindProject(projectDir(input)); p != "" {
+		files = append(files, p)
+	}
+	files = append(files, filepath.Join(projectDir(input), config.ProjectFile))
 	if src, err := os.ReadFile(input); err == nil {
 		if refs, err := pdfdoc.Resources(src, filepath.Dir(input)); err == nil {
 			files = append(files, refs...)
