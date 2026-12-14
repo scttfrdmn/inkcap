@@ -7,6 +7,10 @@ All notable changes to inkcap. The format follows
 ## [Unreleased]
 
 ### Changed
+- canvas updated to current upstream master (which now includes inkcap's
+  fixes tdewolff/canvas#397–#399), bringing upstream PDF fixes: unique font-subset
+  tags, an explicit CIDToGIDMap, deduplicated embedded images, and line
+  measurement with trailing spaces. The fork now carries only #400 and #401.
 - Building from source needs Go 1.26 or newer (golang.org/x/text 0.45);
   goldmark 1.8.7. CI and releases build with Go 1.27 (#126).
 
