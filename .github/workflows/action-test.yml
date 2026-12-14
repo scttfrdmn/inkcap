@@ -1,0 +1,44 @@
+name: Action
+
+# Exercise the repo's own GitHub Action (action.yml) on every runner OS: it
+# installs a verified release binary and renders a document.
+on:
+  push:
+    branches: [main]
+    paths: [action.yml, 'scripts/action/**', .github/workflows/action-test.yml]
+  pull_request:
+    paths: [action.yml, 'scripts/action/**', .github/workflows/action-test.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: inkcap
+        uses: ./
+        with:
+          files: |
+            testdata/gaps.md
+            testdata/torture.md
+          args: -q -toc
+          output-dir: out
+      - name: Check the PDFs
+        shell: bash
+        env:
+          PDFS: ${{ steps.inkcap.outputs.pdfs }}
+          VERSION: ${{ steps.inkcap.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "inkcap $VERSION wrote:"; echo "$PDFS"
+          [ "$(printf '%s\n' "$PDFS" | grep -c .)" -eq 2 ] || { echo "::error::expected 2 PDFs"; exit 1; }
+          for f in out/gaps.pdf out/torture.pdf; do
+            [ "$(head -c 5 "$f")" = "%PDF-" ] || { echo "::error::$f is not a PDF"; exit 1; }
+          done

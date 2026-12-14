@@ -65,6 +65,24 @@ Prebuilt binaries, `.deb`/`.rpm` packages, and checksums are on the
 [Releases page](https://github.com/scttfrdmn/inkcap/releases). The macOS binaries
 are Developer ID signed and notarized, so Gatekeeper runs them as downloaded.
 
+## GitHub Action
+
+```yaml
+- uses: scttfrdmn/inkcap@v0.8.0     # pins inkcap v0.8.0 too
+  with:
+    files: docs/*.md README.md       # globs, spaces or newlines
+    args: -toc                       # any inkcap flags
+    output-dir: pdf                  # default: next to each input
+- uses: actions/upload-artifact@v4
+  with: { name: docs, path: pdf/ }
+```
+
+The action downloads the release binary for the runner (Linux, macOS or Windows;
+amd64 or arm64), verifies it against the release's `checksums.txt`, and renders
+each file. A repo's `.inkcap.toml` applies as usual. Outputs: `pdfs` (the files
+written, one per line) and `version`. Set `version: latest` (or a tag) to decouple
+inkcap's version from the action's.
+
 ## Configuration
 
 `~/.inkcap/config.toml`, created by `inkcap init` with every default written
