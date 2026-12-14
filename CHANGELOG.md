@@ -6,6 +6,10 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Building from source needs Go 1.26 or newer (golang.org/x/text 0.45);
+  goldmark 1.8.7. CI and releases build with Go 1.27 (#126).
+
 ## [0.7.0] — 2026-11-16
 
 ### Fixed
