@@ -6,6 +6,11 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+### Added
+- `-watch` polls the input, its local images, the front matter logo, the config
+  file and configured fonts, and re-renders on change; a failed render is
+  reported and watching continues (#89, contributed in #125).
+
 ### Changed
 - canvas updated to current upstream master (which now includes inkcap's
   fixes tdewolff/canvas#397–#399), bringing upstream PDF fixes: unique font-subset
