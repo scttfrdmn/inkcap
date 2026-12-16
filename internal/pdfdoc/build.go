@@ -214,8 +214,9 @@ func hasContent(items []Item) bool {
 	return false
 }
 
-// Resources returns local files that can affect rendering of src. Paths are
-// relative to baseDir; remote image URLs are intentionally omitted.
+// Resources returns local files that can affect rendering of src: images, the
+// logo, and code includes. Paths are relative to baseDir; remote image URLs
+// are intentionally omitted.
 func Resources(src []byte, baseDir string) ([]string, error) {
 	meta, body, err := splitFrontMatter(src)
 	if err != nil {
@@ -253,6 +254,17 @@ func Resources(src []byte, baseDir string) ([]string, error) {
 		switch v := n.(type) {
 		case *ast.Image:
 			add(string(v.Destination))
+		case *ast.FencedCodeBlock:
+			if v.Info == nil {
+				break
+			}
+			if inc := parseFenceInfo(string(v.Info.Segment.Value(body))).include; inc != "" {
+				p := filepath.FromSlash(inc)
+				if !filepath.IsAbs(p) {
+					p = filepath.Join(baseDir, p)
+				}
+				seen[filepath.Clean(p)] = true
+			}
 		case *ast.RawHTML:
 			for _, im := range parseImgs(stripComments(rawHTML(v.Segments, body))) {
 				add(im.src)
@@ -868,7 +880,15 @@ func (b *builder) block(n ast.Node, indent float64, bars []Bar, marker *Marker, 
 			b.displayMath(strings.TrimSpace(src.String()), indent, bars, marker)
 			return
 		}
-		code := b.code(v.Lines(), opts)
+		src := b.segText(v.Lines())
+		if opts.include != "" {
+			if inc, ok := b.include(&opts); ok {
+				src = inc
+			} else if strings.TrimSpace(src) == "" {
+				src, opts.lang = "[include "+opts.include+": not available]", "text"
+			}
+		}
+		code := b.code(src, opts)
 		if opts.title != "" {
 			// A small muted caption above the code that never ends a page.
 			f := t.Mono.Face(t.SmallSize, t.Muted, canvas.FontBold)
@@ -885,7 +905,7 @@ func (b *builder) block(n ast.Node, indent float64, bars []Bar, marker *Marker, 
 		b.displayMath(strings.TrimSpace(v.Src.String()), indent, bars, marker)
 
 	case *ast.CodeBlock:
-		b.push(b.code(v.Lines(), fenceOpts{}), indent, bars, marker)
+		b.push(b.code(b.segText(v.Lines()), fenceOpts{}), indent, bars, marker)
 
 	case *ast.Blockquote:
 		// Each quote level adds a bar at its own inset. Copy rather than
@@ -1532,14 +1552,19 @@ func (b *builder) table(v *xast.Table, indent float64, bars []Bar, marker *Marke
 // code + syntax highlighting
 // ---------------------------------------------------------------------------
 
-func (b *builder) code(segs *text.Segments, o fenceOpts) *Code {
-	t := b.t
+// segText is a code block's source text.
+func (b *builder) segText(segs *text.Segments) string {
 	var buf bytes.Buffer
 	for i := 0; i < segs.Len(); i++ {
 		seg := segs.At(i)
 		buf.Write(seg.Value(b.src))
 	}
-	src := b.expandTabs(strings.TrimRight(buf.String(), "\n"))
+	return buf.String()
+}
+
+func (b *builder) code(text string, o fenceOpts) *Code {
+	t := b.t
+	src := b.expandTabs(strings.TrimRight(text, "\n"))
 
 	plain := t.Mono.Face(t.CodeSize, t.FG, canvas.FontRegular)
 	lines := b.highlight(src, o.lang, plain)

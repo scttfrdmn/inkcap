@@ -418,6 +418,26 @@ options, so documentation written for a docs site renders the same way:
 
 Unknown options are ignored, so a fence written for another tool still renders.
 
+### Including code from files
+
+A runbook can show the real script instead of a copy that drifts:
+
+````markdown
+```sh include="../scripts/deploy.sh" lines="10-20" title="deploy.sh" showLineNumbers
+```
+````
+
+The path is relative to the document. `lines` takes `10-20`, `10-`, `-20` or
+`10`; line numbers then start at the file's own line 10 (`{…}` highlights still
+count from the block's first line). The language comes from the file name when
+the fence has none. `-watch` re-renders when an included file changes.
+
+An include may only read inside the **project root**: the directory holding the
+nearest `.inkcap.toml`, else the document's own directory. Symlinks are
+resolved first, so a link pointing out of the tree is refused too. A refused or
+missing include warns and shows the fence's own body, or a placeholder if it is
+empty.
+
 ## Images
 
 An image on its own line is a centred figure with an optional caption; an image
