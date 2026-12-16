@@ -14,7 +14,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: inkcap release to use, e.g. "v0.8.0" or "latest". Defaults to the version of this action's tag, else latest.
+    description: inkcap release to use, e.g. "v0.9.0" or "latest". Defaults to the version of this action's tag, else latest.
     required: false
     default: ""
   output-dir:

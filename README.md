@@ -108,7 +108,7 @@ are Developer ID signed and notarized, so Gatekeeper runs them as downloaded.
 ## GitHub Action
 
 ```yaml
-- uses: scttfrdmn/inkcap@v0.8.0     # pins inkcap v0.8.0 too
+- uses: scttfrdmn/inkcap@v0.9.0     # pins inkcap v0.9.0 too
   with:
     files: docs/*.md README.md       # globs, spaces or newlines
     args: -toc                       # any inkcap flags
