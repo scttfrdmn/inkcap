@@ -85,6 +85,7 @@ type Colors struct {
 	Link        string `toml:"link"`
 	Rule        string `toml:"rule"`
 	CodeBG      string `toml:"code_bg"`
+	CodeHL      string `toml:"code_highlight"` // lines marked {2,4-6} in a fence
 	QuoteBar    string `toml:"quote_bar"`
 	TableHeadBG string `toml:"table_head_bg"`
 	TableRule   string `toml:"table_rule"`
@@ -142,7 +143,7 @@ func Default() Config {
 		},
 		Colors: Colors{
 			FG: "#1a1a1e", Muted: "#6b6f76", Link: "#1a549e", Rule: "#d8dbe0",
-			CodeBG: "#f6f7f9", QuoteBar: "#c7ccd4",
+			CodeBG: "#f6f7f9", CodeHL: "#fff3c4", QuoteBar: "#c7ccd4",
 			TableHeadBG: "#f2f4f7", TableRule: "#c9ced6",
 			Note: "#0969da", Tip: "#1a7f37", Important: "#8250df", Warning: "#9a6700", Caution: "#cf222e",
 		},
@@ -399,7 +400,8 @@ func (c Config) Validate() error {
 	// Colours.
 	for _, col := range []struct{ key, v string }{
 		{"fg", c.Colors.FG}, {"muted", c.Colors.Muted}, {"link", c.Colors.Link},
-		{"rule", c.Colors.Rule}, {"code_bg", c.Colors.CodeBG}, {"quote_bar", c.Colors.QuoteBar},
+		{"rule", c.Colors.Rule}, {"code_bg", c.Colors.CodeBG},
+		{"code_highlight", c.Colors.CodeHL}, {"quote_bar", c.Colors.QuoteBar},
 		{"table_head_bg", c.Colors.TableHeadBG}, {"table_rule", c.Colors.TableRule},
 		{"note", c.Colors.Note}, {"tip", c.Colors.Tip}, {"important", c.Colors.Important},
 		{"warning", c.Colors.Warning}, {"caution", c.Colors.Caution},
@@ -503,24 +505,25 @@ heading_above  = [0, 5.6, 4.6, 3.9, 3.2, 3.2]
 heading_below  = [2.8, 2.1, 1.8, 1.4, 1.1, 1.1]
 
 [colors]
-fg            = "#1a1a1e"
-muted         = "#6b6f76"
-link          = "#1a549e"
-rule          = "#d8dbe0"
-code_bg       = "#f6f7f9"
-quote_bar     = "#c7ccd4"
-table_head_bg = "#f2f4f7"
-table_rule    = "#c9ced6"
+fg             = "#1a1a1e"
+muted          = "#6b6f76"
+link           = "#1a549e"
+rule           = "#d8dbe0"
+code_bg        = "#f6f7f9"
+code_highlight = "#fff3c4" # lines marked {2,4-6} in a code fence
+quote_bar      = "#c7ccd4"
+table_head_bg  = "#f2f4f7"
+table_rule     = "#c9ced6"
 # GitHub alerts (> [!NOTE] etc.): bar and label colour
-note          = "#0969da"
-tip           = "#1a7f37"
-important     = "#8250df"
-warning       = "#9a6700"
-caution       = "#cf222e"
+note           = "#0969da"
+tip            = "#1a7f37"
+important      = "#8250df"
+warning        = "#9a6700"
+caution        = "#cf222e"
 
 [code]
 style        = "github"   # any chroma style: monokai, dracula, nord, tango, ...
-line_numbers = false
+line_numbers = false      # a fence's showLineNumbers turns them on for one block
 tab_width    = 4
 
 [document]

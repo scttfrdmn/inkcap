@@ -50,6 +50,7 @@ type Theme struct {
 	Link        color.RGBA
 	Rule        color.RGBA
 	CodeBG      color.RGBA
+	CodeHL      color.RGBA // highlighted lines in a code block
 	QuoteBar    color.RGBA
 	TableHeadBG color.RGBA
 	TableRuleC  color.RGBA
@@ -195,6 +196,7 @@ func New(c config.Config) (*Theme, error) {
 		Link:        col(c.Colors.Link),
 		Rule:        col(c.Colors.Rule),
 		CodeBG:      col(c.Colors.CodeBG),
+		CodeHL:      col(c.Colors.CodeHL),
 		QuoteBar:    col(c.Colors.QuoteBar),
 		TableHeadBG: col(c.Colors.TableHeadBG),
 		TableRuleC:  col(c.Colors.TableRule),
