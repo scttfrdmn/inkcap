@@ -38,6 +38,11 @@ inkcap -o book.pdf -summary SUMMARY.md   # chapter order from an mdBook SUMMARY.
 inkcap version                     # print version, Go version, platform
 ```
 
+<p align="center"><img src="docs/img/watch-demo.gif" width="760" alt="inkcap -watch: five saves of a Markdown file, each shown beside the page inkcap renders from it, adding a list, a highlighted code block, math and an alert."></p>
+
+<sub>`-watch` re-renders on every save. Each frame is a real render of the source
+beside it; [`scripts/watch-demo.sh`](scripts/watch-demo.sh) rebuilds the GIF.</sub>
+
 ## How it compares
 
 The same two documents through three tools, on one machine:
