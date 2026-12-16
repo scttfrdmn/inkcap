@@ -1,0 +1,3 @@
+# Gallery only: lets runbook.md draw its Graphviz figure.
+[filters]
+dot = "dot -Tsvg"
