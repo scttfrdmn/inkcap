@@ -6,6 +6,8 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-15
+
 ### Added
 - Books: `inkcap -o book.pdf a.md b.md …` or `-summary SUMMARY.md` renders several
   files into one PDF, each chapter on a new page, with one TOC and continuous
@@ -201,7 +203,8 @@ First release.
 - List bullet glyph follows nesting depth, not the millimetre inset (#5).
 - Definition lists render instead of flattening into paragraphs (#6).
 
-[Unreleased]: https://github.com/scttfrdmn/inkcap/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/scttfrdmn/inkcap/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/scttfrdmn/inkcap/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/scttfrdmn/inkcap/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/scttfrdmn/inkcap/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/scttfrdmn/inkcap/compare/v0.5.0...v0.6.0
