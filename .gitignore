@@ -4,7 +4,7 @@
 
 # Rendered output from testdata / local runs
 *.pdf
-!example.pdf
+!/docs/showcase/*.pdf
 
 # Go
 *.test
