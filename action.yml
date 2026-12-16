@@ -1,4 +1,4 @@
-name: inkcap
+name: inkcap Markdown to PDF
 description: Render Markdown to typeset PDF with inkcap (one static binary; no browser, no LaTeX).
 author: Scott Friedman
 branding:
