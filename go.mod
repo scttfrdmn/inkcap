@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/alecthomas/chroma/v2 v2.27.0
-	github.com/scttfrdmn/canvas v0.0.0-20261216022824-e8b75cbd9be5
+	github.com/scttfrdmn/canvas v0.0.0-20261216025859-bb1aee7c5419
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/text v0.45.0
 )
