@@ -6,6 +6,11 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The GitHub Action is named "inkcap Markdown to PDF" so that it can be listed
+  on GitHub Marketplace, where "inkcap" is another organization's name. Usage
+  (`uses: scttfrdmn/inkcap@<tag>`) is unchanged (#156).
+
 ### Fixed
 - Math accents (`\hat`, `\tilde`, `\bar`, `\dot`, `\vec`, …) were set about one
   character to the left of their letter, and tall `\left(` … `\right)`
