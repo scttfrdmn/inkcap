@@ -6,6 +6,7 @@ a { color: var(--link); }
 .top { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;
   max-width: 980px; margin: 0 auto; padding: 18px 24px; border-bottom: 1px solid var(--rule); }
 .brand { font-weight: 700; font-size: 1.25rem; color: var(--fg); text-decoration: none; }
+.brand img { vertical-align: -8px; margin-right: 8px; }
 nav a { margin-left: 18px; text-decoration: none; }
 main { max-width: 980px; margin: 0 auto; padding: 8px 24px 40px; }
 .post, .prose { max-width: 720px; }
