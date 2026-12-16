@@ -10,6 +10,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -69,6 +70,7 @@ type Doc struct {
 
 type builder struct {
 	t          *Theme
+	filterBad  map[string]bool // fence languages whose filter already failed and warned
 	src        []byte
 	base       string // directory for resolving relative image paths
 	items      []Item
@@ -888,6 +890,9 @@ func (b *builder) block(n ast.Node, indent float64, bars []Bar, marker *Marker, 
 				src, opts.lang = "[include "+opts.include+": not available]", "text"
 			}
 		}
+		if b.filtered(opts, src, indent, bars, marker) {
+			return
+		}
 		code := b.code(src, opts)
 		if opts.title != "" {
 			// A small muted caption above the code that never ends a page.
@@ -1552,6 +1557,38 @@ func (b *builder) table(v *xast.Table, indent float64, bars []Bar, marker *Marke
 // code + syntax highlighting
 // ---------------------------------------------------------------------------
 
+// filtered draws a fenced block as a figure when [filters] has a command for
+// its language, with the fence's title as the caption. It reports false (the
+// caller shows the code) when there is no filter or the filter failed; a
+// failing language warns once, not once per block.
+func (b *builder) filtered(o fenceOpts, src string, indent float64, bars []Bar, marker *Marker) bool {
+	command, ok := b.t.Filters[o.lang]
+	if !ok || o.lang == "" {
+		return false
+	}
+	c, err := b.runFilter(command, src)
+	if err != nil {
+		if !b.filterBad[o.lang] {
+			if b.filterBad == nil {
+				b.filterBad = map[string]bool{}
+			}
+			b.filterBad[o.lang] = true
+			b.warn = append(b.warn, fmt.Sprintf("filter %s (%s): %v; showing the source instead", o.lang, command, err))
+		}
+		return false
+	}
+	t := b.t
+	var cap []Run
+	if o.title != "" {
+		b.emit(style{size: t.SmallSize, color: colMuted}, o.title, &cap)
+	}
+	b.push(&Image{
+		base: base{before: t.BlockSpace, after: t.BlockSpace},
+		SVG:  c, Caption: cap, T: t,
+	}, indent, bars, marker)
+	return true
+}
+
 // segText is a code block's source text.
 func (b *builder) segText(segs *text.Segments) string {
 	var buf bytes.Buffer
@@ -1830,9 +1867,39 @@ func (b *builder) loadSVG(rel string) (*canvas.Canvas, error) {
 		return nil, fmt.Errorf("image %s: %w", rel, err)
 	}
 	defer f.Close()
-	c, err := canvas.ParseSVG(f)
+	c, err := b.parseSVG(f)
 	if err != nil {
 		return nil, fmt.Errorf("image %s: %w", rel, err)
 	}
 	return c, nil
+}
+
+// parseSVG parses an SVG with its text set in the document's own fonts:
+// monospace families in the mono face, everything else in the text face. An
+// SVG then renders the same on every machine, whatever fonts are installed,
+// and a font name the system lacks (Graphviz writes "Times,serif") is not an
+// error. A parser panic on malformed input becomes an error too.
+func (b *builder) parseSVG(r io.Reader) (c *canvas.Canvas, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			c, err = nil, fmt.Errorf("unsupported SVG: %v", p)
+		}
+	}()
+	t := b.t
+	return canvas.ParseSVGWith(r, canvas.SVGOptions{Font: func(name string) *canvas.FontFamily {
+		if monoFamily(name) {
+			return t.Mono
+		}
+		return t.Text
+	}})
+}
+
+func monoFamily(name string) bool {
+	n := strings.ToLower(name)
+	for _, m := range []string{"mono", "courier", "consol", "menlo", "monaco", "code"} {
+		if strings.Contains(n, m) {
+			return true
+		}
+	}
+	return false
 }

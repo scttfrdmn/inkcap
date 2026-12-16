@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,5 +229,84 @@ func TestLoadLayered(t *testing.T) {
 	}
 	if _, _, _, err := LoadLayered(user, deep); err == nil || !strings.Contains(err.Error(), projFile) {
 		t.Errorf("err = %v, want it to name the project file", err)
+	}
+}
+
+// A project's .inkcap.toml can't enable commands: cloning a repository must
+// not let it run anything. The user's own config can.
+func TestProjectFileCannotSetFilters(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.toml")
+	if err := os.WriteFile(user, []byte("[filters]\ndot = \"dot -Tsvg\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	proj := filepath.Join(dir, "repo")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, ProjectFile), []byte("[page]\nsize = \"letter\"\n[filters]\ndot = \"sh -c evil\"\nsh = \"sh\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, _, warn, err := LoadLayered(user, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Filters) != 1 || c.Filters["dot"] != "dot -Tsvg" {
+		t.Errorf("filters = %v, want only the user's", c.Filters)
+	}
+	if c.Page.Size != "letter" {
+		t.Error("the rest of the project file should still apply")
+	}
+	if len(warn) != 1 || !strings.Contains(warn[0], "[filters] ignored") {
+		t.Errorf("warnings %q, want one about the ignored [filters]", warn)
+	}
+
+	// No user filters: the project's still don't appear.
+	c, _, _, err = LoadLayered(filepath.Join(dir, "absent.toml"), proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Filters) != 0 {
+		t.Errorf("filters = %v from a project file alone", c.Filters)
+	}
+
+	// Passing the project file explicitly with -config is the user's choice.
+	c, _, _, err = LoadLayered(filepath.Join(proj, ProjectFile), proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Filters["sh"] != "sh" {
+		t.Errorf("an explicit -config's filters were dropped: %v", c.Filters)
+	}
+}
+
+func TestFilterValidation(t *testing.T) {
+	for _, cmd := range []string{"", "   ", `dot "-Tsvg`} {
+		c := Default()
+		c.Filters = map[string]string{"dot": cmd}
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "filters.dot") {
+			t.Errorf("%q: err = %v", cmd, err)
+		}
+	}
+}
+
+func TestSplitCommand(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"dot -Tsvg", []string{"dot", "-Tsvg"}},
+		{`  "/Volumes/External HD/bin/d2"  - -  `, []string{"/Volumes/External HD/bin/d2", "-", "-"}},
+		{`mmdc -c 'my conf.json' -i -`, []string{"mmdc", "-c", "my conf.json", "-i", "-"}},
+		{`a "" b`, []string{"a", "", "b"}},
+		{`echo $HOME;rm`, []string{"echo", "$HOME;rm"}}, // no shell: nothing is expanded
+	} {
+		got, err := SplitCommand(c.in)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("SplitCommand(%q) = %q, %v", c.in, got, err)
+		}
+	}
+	if _, err := SplitCommand(`a 'b`); err == nil {
+		t.Error("unterminated quote accepted")
 	}
 }

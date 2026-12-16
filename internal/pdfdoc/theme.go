@@ -63,6 +63,7 @@ type Theme struct {
 	SmartPunct   bool
 
 	ChromaStyle string
+	Filters     map[string]string // fence language -> command printing SVG
 	LineNumbers bool
 	TabWidth    int
 	ImageDPI    float64
@@ -212,6 +213,7 @@ func New(c config.Config) (*Theme, error) {
 		SmartPunct:   c.Type.SmartPunct,
 
 		ChromaStyle: c.Code.Style,
+		Filters:     c.Filters,
 		LineNumbers: c.Code.LineNumbers,
 		TabWidth:    c.Code.TabWidth,
 		ImageDPI:    c.Document.ImageDPI,

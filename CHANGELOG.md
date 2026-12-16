@@ -16,6 +16,20 @@ All notable changes to inkcap. The format follows
   Reads are confined to the project root (the nearest `.inkcap.toml`'s
   directory, else the document's), symlinks resolved; `-watch` follows included
   files (#92).
+- Diagram filters: `[filters] dot = "dot -Tsvg"` in your own config pipes a
+  fenced block of that language to the command and draws the SVG it prints
+  as a figure, captioned by the fence title. No shell, a 30-second timeout,
+  output cached by content hash, and a failure falls back to code with one
+  warning. A project's `.inkcap.toml` can't set `[filters]`: it is ignored
+  with a warning, so a cloned repository can't run commands (#93).
+
+### Fixed
+- An SVG image containing text in a font the machine lacked (Graphviz writes
+  `font-family="Times,serif"`) crashed inkcap. The canvas fork now reads CSS
+  font-family lists and reports a missing font as an error, and inkcap sets SVG
+  text in the document's own fonts, so figures render the same on every
+  machine. A parser crash on malformed SVG path data is now a warning and the
+  alt text.
 
 ## [0.8.0] — 2026-12-15
 
