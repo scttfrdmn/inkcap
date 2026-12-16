@@ -38,6 +38,33 @@ inkcap -o book.pdf -summary SUMMARY.md   # chapter order from an mdBook SUMMARY.
 inkcap version                     # print version, Go version, platform
 ```
 
+## How it compares
+
+The same two documents through three tools, on one machine:
+[`testdata/gaps.md`](testdata/gaps.md) (two pages of tables, footnotes and
+long lines) and [`math.md`](testdata/showcase/math.md) (a page of formulas).
+
+| | inkcap | pandoc + XeLaTeX | md-to-pdf |
+|---|---|---|---|
+| Install | one 21 MB binary (10 MB download) | pandoc 279 MB + TeX Live 9.6 GB | Node.js 76 MB + md-to-pdf 67 MB + Chromium 585 MB |
+| Runtime dependencies | none | a TeX distribution | Node.js, headless Chromium |
+| `gaps.md` | 0.05 s | 2.2 s | 2.0 s |
+| `math.md` | 0.27 s | 3.2 s | 2.4 s, math not rendered |
+| Math | built in | via LaTeX | no (formulas left as `$…$` source) |
+| Footnotes | yes | yes | no (left as `[^1]`) |
+| Same input, same bytes | yes | no | no |
+
+<sub>Measured 2026-12-15 on an Apple M4 Pro (14 cores, macOS 27.3) shared with
+other work, so absolute times are pessimistic; the ratios held across runs.
+Median of five runs after one warm-up, with `SOURCE_DATE_EPOCH` and
+`FORCE_SOURCE_DATE=1` set for all three. Versions: inkcap 0.9.0, pandoc 3.14
+with XeTeX from TeX Live 2026 (the full MacTeX install; smaller TeX
+distributions exist; pandoc's default pdflatex engine fails on `gaps.md`'s
+Unicode), md-to-pdf 5.2.5 on Node 26.14 with its own Chromium. Sizes are `du`
+of the installed files. "Same bytes" compares the first and fifth outputs.
+This measures cost, not typography: the three look different, and pandoc's
+LaTeX output is the most refined.</sub>
+
 ## Install
 
 ```sh
