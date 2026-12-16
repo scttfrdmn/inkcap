@@ -1,0 +1,15 @@
+---
+layout: default
+title: Blog
+---
+<div class="prose">
+<h1>Blog</h1>
+{% if site.posts.size == 0 %}<p>No posts yet.</p>{% endif %}
+<ul class="posts">
+{% for post in site.posts %}
+  <li><a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+    <span class="meta">{{ post.date | date: "%-d %B %Y" }}</span>
+    {% if post.description %}<span>{{ post.description }}</span>{% endif %}</li>
+{% endfor %}
+</ul>
+</div>

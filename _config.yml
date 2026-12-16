@@ -1,0 +1,9 @@
+title: inkcap
+description: Markdown to typeset PDF. Pure Go, one static binary.
+url: https://scttfrdmn.github.io
+baseurl: /inkcap
+repo: https://github.com/scttfrdmn/inkcap
+markdown: kramdown
+permalink: /blog/:year/:title/
+exclude: [README.md]
+plugins: [jekyll-feed]

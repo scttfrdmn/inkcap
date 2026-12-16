@@ -1,0 +1,66 @@
+---
+layout: default
+description: Markdown to typeset PDF. Pure Go, no CGO, one static binary. No LaTeX, no headless browser.
+---
+<h1>Markdown → typeset PDF</h1>
+<p class="lead"><strong>Pure Go, no CGO: one static binary, a 10 MB download.</strong>
+No LaTeX, no headless browser, no CSS engine, nothing to install beside it.
+Math, syntax highlighting, tables, footnotes, a table of contents, books,
+diagrams and <code>-watch</code>, with byte-identical output for the same input.</p>
+
+<div class="gallery">
+  <figure><a href="{{ site.repo }}/raw/main/docs/showcase/math.pdf"><img src="{{ '/assets/img/showcase-math.png' | relative_url }}" alt="A page of Fourier analysis: display integrals, accents, a table of transform rules and a matrix."></a>
+    <figcaption><b>Math</b>, TeX-quality and pure Go</figcaption></figure>
+  <figure><a href="{{ site.repo }}/raw/main/docs/showcase/runbook.pdf"><img src="{{ '/assets/img/showcase-runbook.png' | relative_url }}" alt="A runbook: alerts, a Graphviz figure, code included from a script with highlighted lines, and a table."></a>
+    <figcaption><b>Runbooks</b>: alerts, diagrams, code from real files</figcaption></figure>
+  <figure><a href="{{ site.repo }}/raw/main/docs/showcase/book.pdf"><img src="{{ '/assets/img/showcase-book.png' | relative_url }}" alt="Two chapters of a small book with one table of contents."></a>
+    <figcaption><b>Books</b>: several files, one PDF</figcaption></figure>
+</div>
+
+<div class="prose">
+<h2>Install</h2>
+<pre><code># Homebrew (macOS, Linux)
+brew tap scttfrdmn/tap && brew trust scttfrdmn/tap
+brew install --cask inkcap
+
+# Scoop (Windows)
+scoop bucket add scttfrdmn https://github.com/scttfrdmn/scoop-bucket
+scoop install inkcap
+
+# Install script (macOS, Linux): detects OS and arch, verifies the checksum
+curl -fsSL https://raw.githubusercontent.com/scttfrdmn/inkcap/main/install.sh | sh
+
+# Go
+go install github.com/scttfrdmn/inkcap/cmd/inkcap@latest</code></pre>
+<p>Or a <a href="{{ site.repo }}/releases/latest">release binary</a>, a .deb or .rpm,
+the Docker image, or the GitHub Action:</p>
+<pre><code>- uses: scttfrdmn/inkcap@v0.9.0
+  with:
+    files: docs/*.md</code></pre>
+
+<h2>Use</h2>
+<pre><code>inkcap notes.md                       # → notes.pdf
+inkcap -toc -o handbook.pdf -summary SUMMARY.md
+inkcap -watch notes.md                # re-render on every save</code></pre>
+<p><img src="{{ '/assets/img/watch-demo.gif' | relative_url }}" width="760" alt="inkcap -watch: five saves of a Markdown file beside the page rendered from each."></p>
+
+<h2>How it compares</h2>
+<p>The same documents through three tools on one machine (details and method in the
+<a href="{{ site.repo }}#how-it-compares">README</a>):</p>
+<table>
+<tr><th></th><th>inkcap</th><th>pandoc + XeLaTeX</th><th>md-to-pdf</th></tr>
+<tr><td>Install</td><td>21 MB binary</td><td>279 MB + 9.6 GB TeX Live</td><td>76 MB Node + 652 MB package and Chromium</td></tr>
+<tr><td>Two-page document</td><td>0.05 s</td><td>2.2 s</td><td>2.0 s</td></tr>
+<tr><td>Math</td><td>built in</td><td>via LaTeX</td><td>no</td></tr>
+<tr><td>Same input, same bytes</td><td>yes</td><td>no</td><td>no</td></tr>
+</table>
+
+{% if site.posts.size > 0 %}
+<h2>From the blog</h2>
+<ul class="posts">
+{% for post in site.posts limit:3 %}
+  <li><a href="{{ post.url | relative_url }}">{{ post.title }}</a><span class="meta">{{ post.date | date: "%-d %B %Y" }}</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+</div>

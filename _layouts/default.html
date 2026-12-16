@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
+<meta name="description" content="{{ page.description | default: site.description }}">
+<link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+<link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ '/' | relative_url }}">inkcap</a>
+  <nav>
+    <a href="{{ '/blog/' | relative_url }}">Blog</a>
+    <a href="{{ site.repo }}#readme">Docs</a>
+    <a href="{{ site.repo }}/releases/latest">Download</a>
+    <a href="{{ site.repo }}">GitHub</a>
+  </nav>
+</header>
+<main>
+{{ content }}
+</main>
+<footer>
+  <p>inkcap is open source under the MIT licence. <a href="{{ site.repo }}">Source, issues and releases on GitHub.</a></p>
+</footer>
+</body>
+</html>
