@@ -11,6 +11,11 @@ All notable changes to inkcap. The format follows
   `{2,4-6}` highlights lines (new `colors.code_highlight`), and
   `showLineNumbers` / `showLineNumbers=N` / `=false` set line numbers per block
   (#91).
+- Code includes: `include="path" lines="10-20"` on a fence shows that part of a
+  file, numbered from its own line, with the language taken from the file name.
+  Reads are confined to the project root (the nearest `.inkcap.toml`'s
+  directory, else the document's), symlinks resolved; `-watch` follows included
+  files (#92).
 
 ## [0.8.0] — 2026-12-15
 
