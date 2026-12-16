@@ -16,7 +16,7 @@ the Go vector graphics library inkcap draws with, can typeset a formula through
 post covers what it took to get from "`canvas.ParseLaTeX` exists" to formulas
 that sit properly in a line of text.
 
-[![A page of formulas typeset by inkcap]({{ '/assets/img/showcase-math.png' | relative_url }})]({{ site.repo }}/raw/main/docs/showcase/math.pdf)
+[![A page of formulas typeset by inkcap]({{ '/assets/img/showcase-math.png' | relative_url }})]({{ '/assets/pdf/math.pdf' | relative_url }})
 
 ## The pipeline
 
