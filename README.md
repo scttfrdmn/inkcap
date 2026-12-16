@@ -155,6 +155,7 @@ anything left blank.
 | `link` | `#1a549e` | links |
 | `rule` | `#d8dbe0` | hairlines |
 | `code_bg` | `#f6f7f9` | code-block background |
+| `code_highlight` | `#fff3c4` | highlighted code lines (`{2,4-6}` in a fence) |
 | `quote_bar` | `#c7ccd4` | blockquote bar |
 | `table_head_bg` | `#f2f4f7` | table header row |
 | `table_rule` | `#c9ced6` | table rules |
@@ -165,7 +166,7 @@ anything left blank.
 | Key | Default | Meaning |
 |---|---|---|
 | `style` | `"github"` | any [Chroma](https://github.com/alecthomas/chroma) style: `monokai`, `dracula`, `nord`, `tango`, … |
-| `line_numbers` | `false` | number lines in a gutter |
+| `line_numbers` | `false` | number lines in a gutter; a fence's `showLineNumbers` overrides it per block |
 | `tab_width` | `4` | spaces per tab |
 
 ### `[document]`
@@ -401,6 +402,21 @@ gutter (`line_numbers`), configurable `tab_width`. Monospace means wrapping is
 by exact character count with a two-column hanging indent, so a long line breaks
 without reflowing away its indentation. Token faces are cached by
 `chroma.StyleEntry`, so a 2,000-line block allocates a handful of font faces.
+
+The fence's info string takes [Docusaurus](https://docusaurus.io/docs/markdown-features/code-blocks)-style
+options, so documentation written for a docs site renders the same way:
+
+````markdown
+```go title="cmd/inkcap/main.go" {2,4-6} showLineNumbers
+````
+
+| Option | Effect |
+|---|---|
+| `title="…"` | a small muted caption above the block, never left alone at the foot of a page |
+| `{2,4-6}` | tint those lines (`colors.code_highlight`), wrapped continuations included; counted from the block's first line. `js{1,3}` (VitePress) works too |
+| `showLineNumbers` | number this block's lines; `=false` turns them off where `line_numbers` is on; `=10` starts at 10. `linenos` is an alias |
+
+Unknown options are ignored, so a fence written for another tool still renders.
 
 ## Images
 

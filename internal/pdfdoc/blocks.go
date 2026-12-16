@@ -376,13 +376,15 @@ type Code struct {
 	adv   float64 // advance width of one mono character
 	lineH float64
 
-	First int // 1-based number of Lines[0]; survives a split
-	nums  *canvas.FontFace
+	First   int    // line-number label of Lines[0]; survives a split
+	Numbers bool   // draw line numbers (the fence's showLineNumbers, else the theme's)
+	HL      []bool // parallel to Lines: highlighted ({2,4-6} in the fence); nil for none
+	nums    *canvas.FontFace
 }
 
 // gutter is the width reserved for line numbers (zero when disabled).
 func (c *Code) gutter() float64 {
-	if !c.T.LineNumbers {
+	if !c.Numbers {
 		return 0
 	}
 	digits := len(strconv.Itoa(c.First + len(c.Lines)))
@@ -392,8 +394,9 @@ func (c *Code) gutter() float64 {
 	return float64(digits)*c.adv + c.T.CodePad
 }
 
-// visual returns the wrapped lines, and for each one the source line number it
-// belongs to (0 for a wrapped continuation, which gets no number).
+// visual returns the wrapped lines, and for each one the index in Lines of
+// the source line it belongs to. A row whose index equals the previous row's
+// is a wrapped continuation, which gets no number.
 func (c *Code) visual(w float64) ([][]Run, []int) {
 	inner := w - 2*c.T.CodePad - c.gutter()
 	maxCols := int(inner / c.adv)
@@ -401,19 +404,26 @@ func (c *Code) visual(w float64) ([][]Run, []int) {
 		maxCols = 8
 	}
 	var out [][]Run
-	var nums []int
+	var src []int
 	for i, ln := range c.Lines {
-		frags := wrapMono(ln, maxCols)
-		for j := range frags {
-			out = append(out, frags[j])
-			if j == 0 {
-				nums = append(nums, c.First+i)
-			} else {
-				nums = append(nums, 0)
-			}
+		for _, f := range wrapMono(ln, maxCols) {
+			out = append(out, f)
+			src = append(src, i)
 		}
 	}
-	return out, nums
+	return out, src
+}
+
+// highlightRows returns the visual rows to tint: every row, continuations
+// included, of each highlighted source line.
+func (c *Code) highlightRows(src []int) []int {
+	var rows []int
+	for i, s := range src {
+		if s < len(c.HL) && c.HL[s] {
+			rows = append(rows, i)
+		}
+	}
+	return rows
 }
 
 // monoCols is how many monospace columns r occupies: two for East Asian wide
@@ -533,11 +543,14 @@ func (c *Code) Split(w, avail float64) (Block, Block, bool) {
 	tail.Lines = c.Lines[k:]
 	tail.First = c.First + k
 	tail.before = 0
+	if c.HL != nil {
+		head.HL, tail.HL = c.HL[:k], c.HL[k:]
+	}
 	return &head, &tail, true
 }
 
 func (c *Code) Draw(r *Rctx, x, y, w float64) {
-	vis, nums := c.visual(w)
+	vis, src := c.visual(w)
 	h := float64(len(vis))*c.lineH + 2*c.T.CodePad
 	g := c.gutter()
 
@@ -546,10 +559,20 @@ func (c *Code) Draw(r *Rctx, x, y, w float64) {
 	r.C.SetStrokeWidth(0.2)
 	r.C.DrawPath(x, y, canvas.RoundedRectangle(w, h, 1.0))
 
+	// Highlight bands run the full inner width, inside the border. Rows start
+	// CodePad below the top, clear of the 1 mm corner radius.
+	if rows := c.highlightRows(src); len(rows) > 0 {
+		r.C.SetFillColor(c.T.CodeHL)
+		r.C.SetStrokeColor(canvas.Transparent)
+		for _, i := range rows {
+			r.C.DrawPath(x+0.1, y+c.T.CodePad+float64(i)*c.lineH, canvas.Rectangle(w-0.2, c.lineH))
+		}
+	}
+
 	ty := y + c.T.CodePad
 	for i, ln := range vis {
-		if g > 0 && nums[i] > 0 {
-			nt := buildText([]Run{{Face: c.nums, Text: strconv.Itoa(nums[i])}},
+		if g > 0 && (i == 0 || src[i] != src[i-1]) {
+			nt := buildText([]Run{{Face: c.nums, Text: strconv.Itoa(c.First + src[i])}},
 				g-c.T.CodePad, canvas.Right, c.T.monoOpts())
 			r.C.DrawText(x+c.T.CodePad, ty, nt)
 		}

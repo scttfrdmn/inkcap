@@ -41,6 +41,7 @@ func TestValidateRejects(t *testing.T) {
 	}{
 		{"bad colour", func(c *Config) { c.Colors.Link = "blue" }, "colors.link"},
 		{"short colour", func(c *Config) { c.Colors.FG = "#fff" }, "colors.fg"},
+		{"bad highlight colour", func(c *Config) { c.Colors.CodeHL = "yellow" }, "colors.code_highlight"},
 		{"unknown paper", func(c *Config) { c.Page.Size = "tabloid" }, "page.size"},
 		{"width only", func(c *Config) { c.Page.Width = 200 }, "width and height"},
 		{"negative margin", func(c *Config) { c.Page.Left = -1 }, "page.margin_left"},

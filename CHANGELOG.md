@@ -6,6 +6,12 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+### Added
+- Code fence options in Docusaurus syntax: `title="…"` captions the block,
+  `{2,4-6}` highlights lines (new `colors.code_highlight`), and
+  `showLineNumbers` / `showLineNumbers=N` / `=false` set line numbers per block
+  (#91).
+
 ## [0.8.0] — 2026-12-15
 
 ### Added

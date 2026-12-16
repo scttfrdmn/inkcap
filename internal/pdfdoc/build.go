@@ -854,8 +854,12 @@ func (b *builder) block(n ast.Node, indent float64, bars []Bar, marker *Marker, 
 		b.push(p, indent, bars, marker)
 
 	case *ast.FencedCodeBlock:
-		lang := string(v.Language(b.src))
-		if lang == "math" && t.Math {
+		var info string
+		if v.Info != nil {
+			info = string(v.Info.Segment.Value(b.src))
+		}
+		opts := parseFenceInfo(info)
+		if opts.lang == "math" && t.Math {
 			var src strings.Builder
 			for i := 0; i < v.Lines().Len(); i++ {
 				seg := v.Lines().At(i)
@@ -864,13 +868,24 @@ func (b *builder) block(n ast.Node, indent float64, bars []Bar, marker *Marker, 
 			b.displayMath(strings.TrimSpace(src.String()), indent, bars, marker)
 			return
 		}
-		b.push(b.code(v.Lines(), lang), indent, bars, marker)
+		code := b.code(v.Lines(), opts)
+		if opts.title != "" {
+			// A small muted caption above the code that never ends a page.
+			f := t.Mono.Face(t.SmallSize, t.Muted, canvas.FontBold)
+			b.push(&Para{
+				base: base{before: t.BlockSpace, after: 1, keep: true},
+				Runs: b.monoRuns(f, opts.title), Align: canvas.Left, Opts: t.monoOpts(),
+			}, indent, bars, marker)
+			marker = nil
+			code.before = 0
+		}
+		b.push(code, indent, bars, marker)
 
 	case *mathBlock:
 		b.displayMath(strings.TrimSpace(v.Src.String()), indent, bars, marker)
 
 	case *ast.CodeBlock:
-		b.push(b.code(v.Lines(), ""), indent, bars, marker)
+		b.push(b.code(v.Lines(), fenceOpts{}), indent, bars, marker)
 
 	case *ast.Blockquote:
 		// Each quote level adds a bar at its own inset. Copy rather than
@@ -1517,7 +1532,7 @@ func (b *builder) table(v *xast.Table, indent float64, bars []Bar, marker *Marke
 // code + syntax highlighting
 // ---------------------------------------------------------------------------
 
-func (b *builder) code(segs *text.Segments, lang string) Block {
+func (b *builder) code(segs *text.Segments, o fenceOpts) *Code {
 	t := b.t
 	var buf bytes.Buffer
 	for i := 0; i < segs.Len(); i++ {
@@ -1527,16 +1542,32 @@ func (b *builder) code(segs *text.Segments, lang string) Block {
 	src := b.expandTabs(strings.TrimRight(buf.String(), "\n"))
 
 	plain := t.Mono.Face(t.CodeSize, t.FG, canvas.FontRegular)
-	lines := b.highlight(src, lang, plain)
+	lines := b.highlight(src, o.lang, plain)
 
-	return &Code{
+	c := &Code{
 		base:  base{before: t.BlockSpace, after: t.BlockSpace},
 		Lines: lines, T: t,
-		First: 1,
-		nums:  t.Mono.Face(t.CodeSize, t.Muted, canvas.FontRegular),
-		adv:   plain.TextWidth("M"),
-		lineH: plain.Metrics().LineHeight * 1.12,
+		First:   1,
+		Numbers: t.LineNumbers,
+		nums:    t.Mono.Face(t.CodeSize, t.Muted, canvas.FontRegular),
+		adv:     plain.TextWidth("M"),
+		lineH:   plain.Metrics().LineHeight * 1.12,
 	}
+	if o.numbers != nil {
+		c.Numbers = *o.numbers
+	}
+	if o.start != nil {
+		c.First = *o.start
+	}
+	if len(o.highlight) > 0 {
+		c.HL = make([]bool, len(lines))
+		for n := range o.highlight {
+			if n <= len(lines) {
+				c.HL[n-1] = true
+			}
+		}
+	}
+	return c
 }
 
 func (b *builder) highlight(src, lang string, plain *canvas.FontFace) [][]Run {
