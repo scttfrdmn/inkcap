@@ -8,17 +8,23 @@
 
 # inkcap
 
-Markdown → typeset PDF. One static Go binary. No headless browser, no LaTeX,
-no CSS engine.
+Markdown → typeset PDF. **Pure Go, no CGO: one static binary, a 10 MB
+download.** No LaTeX, no headless browser, no CSS engine, nothing to install
+beside it. Math, syntax highlighting, tables, footnotes, a table of contents,
+books, diagrams and `-watch`, with byte-identical output for the same input.
 
 *Coprinopsis atramentaria*, the inkcap: a mushroom that deliquesces into black ink.
 
-![Two pages rendered by inkcap: a table of contents with dotted leaders and page
-numbers, page-anchored footnotes, a running header, and a table with a
-deliberately enormous cell, set at 1.5x line spacing.](docs/img/example.png)
+<table>
+<tr>
+<td align="center" width="25%"><a href="docs/showcase/math.pdf"><img src="docs/img/showcase-math.png" alt="A page of Fourier analysis: display integrals, inline math with accents, a table of transform rules and a matrix, typeset in Computer Modern."></a><br><b>Math</b><br><sub>TeX-quality formulas, pure Go</sub></td>
+<td align="center" width="37%"><a href="docs/showcase/runbook.pdf"><img src="docs/img/showcase-runbook.png" alt="A deploy runbook: GitHub alerts, a Graphviz diagram drawn as a vector figure, a numbered code listing included from a script with the rollback lines highlighted, and a table."></a><br><b>Runbooks</b><br><sub>alerts, diagrams, code included from files</sub></td>
+<td align="center" width="37%"><a href="docs/showcase/book.pdf"><img src="docs/img/showcase-book.png" alt="Two chapters of a small book from a SUMMARY.md: a table of contents spanning both, chapter links, footnotes numbered through the book."></a><br><b>Books</b><br><sub>several files, one PDF and one TOC</sub></td>
+</tr>
+</table>
 
-*[`testdata/gaps.md`](testdata/gaps.md) rendered with `inkcap -toc gaps.md`. The
-full PDF is [`example.pdf`](example.pdf).*
+*Click an image for the PDF. Sources are in [`testdata/showcase`](testdata/showcase);
+[`scripts/showcase.sh`](scripts/showcase.sh) regenerates them byte for byte.*
 
 ```
 inkcap notes.md                    # -> notes.pdf
