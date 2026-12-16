@@ -169,9 +169,6 @@ func (mathBlockParser) CanInterruptParagraph() bool                 { return tru
 func (mathBlockParser) CanAcceptIndentedLine() bool                 { return false }
 
 // mathPreamble maps LaTeX/KaTeX commands common in Markdown math onto the
-// plain TeX that canvas's engine understands. Definitions made inside the
-// formula's math group are local to it.
-// mathPreamble maps LaTeX/KaTeX commands common in Markdown math onto the
 // plain TeX that canvas's engine understands (\mathbb has no blackboard-bold
 // font there, so bold stands in). Definitions made inside the formula's math
 // group are local to it. One per line: TeX reads its input a line at a time
