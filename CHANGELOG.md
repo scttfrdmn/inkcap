@@ -11,6 +11,9 @@ All notable changes to inkcap. The format follows
   character to the left of their letter, and tall `\left(` … `\right)`
   parentheses reached into what they enclosed (canvas fork; upstream PR
   pending).
+- Justified text stretched the spaces inside inline code, so `cmd -flag file`
+  opened wide gaps; a monospaced font's spaces are now rigid, as in TeX (canvas
+  fork; upstream PR pending).
 - A formula starting with a digit and containing a space (`$2\pi i\xi$`) was
   taken for a price and left as text. It now needs no TeX markup in between to
   count as a price.

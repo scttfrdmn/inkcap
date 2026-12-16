@@ -56,6 +56,8 @@ github.com/scttfrdmn/canvas v0.0.0-20261216022824-e8b75cbd9be5 h1:OEjXD1QC053Gjb
 github.com/scttfrdmn/canvas v0.0.0-20261216022824-e8b75cbd9be5/go.mod h1:YIZ5jC60PQY2mb9xtyRDssMBZa++LRz50lKAIjjmNO4=
 github.com/scttfrdmn/canvas v0.0.0-20261216025859-bb1aee7c5419 h1:2G56EXy0P/SrnNURsSP+nYJKyKGWk2FmPzQVTYqYq+8=
 github.com/scttfrdmn/canvas v0.0.0-20261216025859-bb1aee7c5419/go.mod h1:YIZ5jC60PQY2mb9xtyRDssMBZa++LRz50lKAIjjmNO4=
+github.com/scttfrdmn/canvas v0.0.0-20261216033056-b7ee07c870cd h1:8GWTTLNIyhazoifid8eAhv0IucbFj04HXvhqMT+bgLI=
+github.com/scttfrdmn/canvas v0.0.0-20261216033056-b7ee07c870cd/go.mod h1:YIZ5jC60PQY2mb9xtyRDssMBZa++LRz50lKAIjjmNO4=
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c h1:km8GpoQut05eY3GiYWEedbTT0qnSxrCjsVbb7yKY1KE=
 github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c/go.mod h1:cNQ3dwVJtS5Hmnjxy6AgTPd0Inb3pW05ftPSX7NZO7Q=
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqdkI8FSpFyZDtCVBc2VmejdNrm5rRQ=
