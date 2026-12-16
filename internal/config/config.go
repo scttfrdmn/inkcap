@@ -8,8 +8,10 @@ package config
 import (
 	"fmt"
 	"image/color"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,6 +29,12 @@ type Config struct {
 	Colors   Colors     `toml:"colors"`
 	Code     Code       `toml:"code"`
 	Document Document   `toml:"document"`
+
+	// Filters maps a fence language to a command that turns the block's
+	// source (stdin) into SVG (stdout), e.g. dot = "dot -Tsvg". Running
+	// commands is opt-in: a project's .inkcap.toml may not set this, only the
+	// user config or an explicit -config.
+	Filters map[string]string `toml:"filters"`
 }
 
 type Page struct {
@@ -203,11 +211,11 @@ func LoadLayered(userPath, startDir string) (Config, []string, []string, error) 
 			layers = append(layers, p)
 		}
 	}
-	for _, path := range layers {
+	for i, path := range layers {
 		if path == "" {
 			continue
 		}
-		used, w, err := decodeLayer(path, &c)
+		used, w, err := decodeLayer(path, &c, i > 0)
 		if err != nil {
 			return c, files, warn, err
 		}
@@ -246,8 +254,10 @@ func FindProject(dir string) string {
 }
 
 // decodeLayer decodes one config file over c. It reports whether the file
-// existed, and warnings for keys inkcap doesn't recognise.
-func decodeLayer(path string, c *Config) (bool, []string, error) {
+// existed, and warnings for keys inkcap doesn't recognise. A project file
+// (one found in the document's tree, not chosen by the user) may not set
+// [filters]: cloning a repository must not let it run commands.
+func decodeLayer(path string, c *Config, project bool) (bool, []string, error) {
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return false, nil, nil
@@ -255,6 +265,7 @@ func decodeLayer(path string, c *Config) (bool, []string, error) {
 	if err != nil {
 		return false, nil, err
 	}
+	prev := maps.Clone(c.Filters)
 	md, err := toml.Decode(string(b), c)
 	if err != nil {
 		return true, nil, fmt.Errorf("%s: %w", path, err)
@@ -262,6 +273,11 @@ func decodeLayer(path string, c *Config) (bool, []string, error) {
 	var warn []string
 	for _, k := range md.Undecoded() {
 		warn = append(warn, fmt.Sprintf("%s: unknown config key %q", path, k.String()))
+	}
+	if project && md.IsDefined("filters") {
+		c.Filters = prev
+		warn = append(warn, fmt.Sprintf("%s: [filters] ignored: a project file can't enable commands; "+
+			"put them in your own config or pass -config", path))
 	}
 	// Resolve the font paths this file set against its own directory.
 	dir := filepath.Dir(path)
@@ -408,6 +424,12 @@ func (c Config) Validate() error {
 	} {
 		if _, err := Hex(col.v); err != nil {
 			return fmt.Errorf("colors.%s: want #rrggbb or #rrggbbaa, got %q", col.key, col.v)
+		}
+	}
+
+	for _, lang := range slices.Sorted(maps.Keys(c.Filters)) {
+		if words, err := SplitCommand(c.Filters[lang]); err != nil || len(words) == 0 {
+			return fmt.Errorf("filters.%s: want a command such as \"dot -Tsvg\", got %q", lang, c.Filters[lang])
 		}
 	}
 
@@ -560,4 +582,49 @@ image_dpi      = 150      # nominal image resolution; raise to shrink figures
 # coverage. A glyph missing from every fallback is reported once on stderr.
 # [fonts]
 # fallback = ["/usr/share/fonts/.../NotoSansCJK-Regular.otf"]
+
+# Diagram filters: a fenced block in one of these languages is piped to the
+# command (no shell), which must print SVG; the SVG is drawn as a figure.
+# Only this file or -config may set them, never a project's .inkcap.toml.
+# [filters]
+# dot = "dot -Tsvg"
+# d2  = "d2 - -"
 `
+
+// SplitCommand splits a filter command into words, as a shell would for
+// plain words and quotes, but with no expansion of any kind: "a 'b c' \"d\""
+// is [a, b c, d]. An unterminated quote is an error.
+func SplitCommand(s string) ([]string, error) {
+	var words []string
+	var cur strings.Builder
+	var quote rune
+	inWord := false
+	for _, r := range s {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '"' || r == '\'':
+			quote, inWord = r, true
+		case r == ' ' || r == '\t' || r == '\n':
+			if inWord {
+				words = append(words, cur.String())
+				cur.Reset()
+				inWord = false
+			}
+		default:
+			cur.WriteRune(r)
+			inWord = true
+		}
+	}
+	if quote != 0 {
+		return nil, fmt.Errorf("unterminated %c in %q", quote, s)
+	}
+	if inWord {
+		words = append(words, cur.String())
+	}
+	return words, nil
+}

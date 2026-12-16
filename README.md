@@ -200,6 +200,12 @@ anything left blank.
 |---|---|---|
 | `fallback` | `[]` | font files consulted in order for any glyph the primary faces lack. The embedded faces cover Latin only; add e.g. a CJK or symbol font here. A glyph missing from every fallback is reported once on stderr. |
 
+### `[filters]`
+
+Fence language → a command that reads the block on stdin and prints SVG; see
+[Diagrams](#diagrams). Only your own config (or `-config`) may set this;
+a project's `.inkcap.toml` can't.
+
 ### Flags
 
 Flags override the config file for a single run.
@@ -437,6 +443,60 @@ nearest `.inkcap.toml`, else the document's own directory. Symlinks are
 resolved first, so a link pointing out of the tree is refused too. A refused or
 missing include warns and shows the fence's own body, or a placeholder if it is
 empty.
+
+## Diagrams
+
+inkcap stays pure Go, but it can hand a fenced block to a tool you have
+installed and draw what comes back as a vector figure. Map a fence language to
+a command in **your** config (`~/.inkcap/config.toml`, or a file you pass with
+`-config`):
+
+```toml
+[filters]
+dot = "dot -Tsvg"   # Graphviz
+```
+
+````markdown
+```dot title="Figure 1: the pipeline"
+digraph { rankdir=LR; Markdown -> goldmark -> paginate -> PDF }
+```
+````
+
+The block's source goes to the command's stdin. Its stdout must be SVG, which
+is embedded losslessly, and the fence's `title` becomes the caption. The
+command is split into words, with quotes respected but no shell, so there are
+no pipes, variables or globs. It runs in the document's directory and is
+stopped after 30 seconds. Output is cached by command and source in your user
+cache directory (`~/Library/Caches/inkcap/filters` on macOS,
+`~/.cache/inkcap/filters` on Linux), so re-renders and `-watch` don't run the
+tool again for an unchanged diagram. Delete that directory after upgrading a
+tool. If the tool is missing or fails, the block is shown as code and you get
+one warning per language. A fence with `include="…"` (above) can keep the
+diagram source in its own file.
+
+**Why only your config:** a filter runs a program. A `[filters]` table in a
+project's `.inkcap.toml` is ignored with a warning, so rendering a cloned
+repository never runs commands it chose. In the GitHub Action, install the
+tool on the runner and pass your filters with `args: -config …`.
+
+Text in the SVG is set in the document's fonts (monospace families in the mono
+face, everything else in the text face), so a diagram renders the same on
+every machine. The labels' widths can differ slightly from the font the tool
+measured with.
+
+Tested with Graphviz. Other tools work if they print SVG that canvas's parser
+understands. Mermaid's `mmdc` reads stdin (`-i -`) but runs a headless
+browser, and its default HTML labels live in `<foreignObject>`, which the
+parser drops. A wrapper along these lines turns them off and prints the
+file (untested here; check `mmdc -h` for your version's flags):
+
+```sh
+#!/bin/sh
+# mermaid-svg: stdin → SVG on stdout; filter: mermaid = "mermaid-svg"
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+printf '{"htmlLabels": false, "flowchart": {"htmlLabels": false}}' > "$d/c.json"
+mmdc -q -i - -o "$d/out.svg" -c "$d/c.json" && cat "$d/out.svg"
+```
 
 ## Images
 

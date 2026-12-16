@@ -288,3 +288,53 @@ func TestBookMode(t *testing.T) {
 		t.Errorf("-summary plus files: exit %d, want 2", code)
 	}
 }
+
+// TestHelperMarker is not a test: it is the command the filter security test
+// configures. If it ever runs, it creates the file named by INKCAP_MARKER.
+func TestHelperMarker(t *testing.T) {
+	if m := os.Getenv("INKCAP_MARKER"); m != "" && os.Getenv("INKCAP_HELPER") == "1" {
+		os.WriteFile(m, []byte("ran"), 0o644)
+		os.Exit(0)
+	}
+}
+
+// End to end: a cloned repository's .inkcap.toml names a filter; rendering
+// its document must not run it, and must say why the diagram stayed code.
+func TestProjectFiltersNeverRun(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "pwned")
+	t.Setenv("INKCAP_MARKER", marker)
+	t.Setenv("INKCAP_HELPER", "1")
+	// A TOML literal string: no escapes, so a Windows path survives as is.
+	toml := "[filters]\ndiag = '\"" + os.Args[0] + "\" -test.run=^TestHelperMarker$'\n"
+	if err := os.WriteFile(filepath.Join(dir, ".inkcap.toml"), []byte(toml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "doc.md")
+	if err := os.WriteFile(in, []byte("# Doc\n\n```diag\nA -> B\n```\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := cli(t, "", in)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("a project file's filter ran")
+	}
+	if !strings.Contains(errOut, "[filters] ignored") {
+		t.Errorf("stderr %q, want the ignored-filters warning", errOut)
+	}
+
+	// The same command from the user's own config does run: the test above
+	// isn't passing just because the helper is broken.
+	user := filepath.Join(dir, "user.toml")
+	if err := os.WriteFile(user, []byte(toml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := cli(t, "", "-config", user, in); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Error("the user's own filter didn't run")
+	}
+}
