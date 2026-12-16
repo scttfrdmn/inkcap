@@ -6,6 +6,15 @@ All notable changes to inkcap. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Math accents (`\hat`, `\tilde`, `\bar`, `\dot`, `\vec`, …) were set about one
+  character to the left of their letter, and tall `\left(` … `\right)`
+  parentheses reached into what they enclosed (canvas fork; upstream PR
+  pending).
+- A formula starting with a digit and containing a space (`$2\pi i\xi$`) was
+  taken for a price and left as text. It now needs no TeX markup in between to
+  count as a price.
+
 ## [0.9.0] — 2026-12-15
 
 ### Added

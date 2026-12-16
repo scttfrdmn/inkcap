@@ -14,17 +14,20 @@ import (
 // The $ rules follow GitHub/Pandoc, so ordinary dollar signs stay text.
 func TestScanMath(t *testing.T) {
 	for in, want := range map[string]string{
-		"$x^2$ rest":        "x^2",
-		"$`a<b`$ rest":      "a<b",
-		"$$\\sum_i x$$ end": "\\sum_i x",
-		"$a\\$b$":           "a\\$b",
-		"$5 and $10":        "", // price
-		"$ x$":              "", // space after the opening $
-		"$x $":              "", // space before the closing $
-		"$x$5":              "", // digit after the closing $
-		"$HOME and `$`":     "", // a backtick ends the search
-		"$x\ny$":            "", // no newlines in inline math
-		"$$":                "",
+		"$x^2$ rest":          "x^2",
+		"$`a<b`$ rest":        "a<b",
+		"$$\\sum_i x$$ end":   "\\sum_i x",
+		"$a\\$b$":             "a\\$b",
+		"$5 and $10":          "",            // price
+		"$5 or so, up to 20$": "",            // prices around words: no TeX in between
+		"$2\\pi i\\xi$ end":   "2\\pi i\\xi", // a formula may start with a digit
+		"$2 x^2$":             "2 x^2",
+		"$ x$":                "", // space after the opening $
+		"$x $":                "", // space before the closing $
+		"$x$5":                "", // digit after the closing $
+		"$HOME and `$`":       "", // a backtick ends the search
+		"$x\ny$":              "", // no newlines in inline math
+		"$$":                  "",
 	} {
 		_, got, _ := scanMath([]byte(in))
 		if got != want {

@@ -108,8 +108,9 @@ func scanMath(line []byte) (int, string, bool) {
 				return 0, "", false
 			}
 			content := line[1:j]
-			if content[0] >= '0' && content[0] <= '9' && bytes.IndexByte(content, ' ') >= 0 {
-				return 0, "", false // "$5 and ...$": a price, not a formula
+			if content[0] >= '0' && content[0] <= '9' && bytes.IndexByte(content, ' ') >= 0 &&
+				!bytes.ContainsAny(content, `\^_{}=`) {
+				return 0, "", false // "$5 or so, up to 20$": prices, not a formula; $2\pi i$ is one
 			}
 			return j + 1, string(content), false
 		}
